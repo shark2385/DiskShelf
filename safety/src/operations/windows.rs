@@ -53,7 +53,7 @@ pub fn pin(dir: &Path) -> io::Result<Vec<File>> {
     Ok(pins)
 }
 
-fn check_owner(f: &File) -> io::Result<()> {
+pub(super) fn check_owner(f: &File) -> io::Result<()> {
     let mut token = null_mut();
     let mut descriptor = null_mut();
     let mut owner = null_mut();
