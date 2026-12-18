@@ -1,6 +1,6 @@
 > **[下载 Windows x64 安装包 · Download Setup.exe](https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe)**
 >
-> v0.1.0-preview · 未签名预览版 / unsigned preview · [MSI、SHA-256 和版本说明 / All release assets](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
+> Windows x64 · [MSI、SHA-256 和版本说明 / All release assets](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
 
 <p align="center">
   <img src="assets/branding/logo.svg" alt="DiskShelf" width="56">
@@ -11,7 +11,7 @@
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <kbd>v0.1.0-preview</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>Offline</kbd> &nbsp; <kbd>MIT</kbd>
+  <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>Offline</kbd> &nbsp; <kbd>MIT</kbd>
 </p>
 
 ![Actual directory scan in Chromium with the Rust service](assets/screenshots/scan-preview.png)
@@ -20,7 +20,7 @@ Captured on Linux using a temporary test directory. Windows desktop validation i
 
 **A Smarter Way to Manage Your Disk.** DiskShelf helps you trace a full drive back to individual files, verify identical copies, and see where a folder of mixed downloads could go. It runs locally without an account, ads or telemetry.
 
-> **Windows x64 preview**　Cross-built Setup and MSI packages are available separately from source. Windows validation is pending. Scans are read-only. Organization, migration, cleanup and recovery operations are disabled. See [known limitations](release-kit/KNOWN_ISSUES.md).
+> **Windows x64** · Download Setup.exe above, double-click it, and open DiskShelf from the Start menu. Scans are read-only; cleanup, organization, migration and recovery do not change your files. See [known limitations](release-kit/KNOWN_ISSUES.md).
 
 [Build status report](release-kit/BUILD_REPORT.md) · [Test coverage](release-kit/TEST_REPORT.md) · [Safety audit](release-kit/SECURITY_AUDIT.md) · [Roadmap](ROADMAP.md)
 
@@ -34,20 +34,20 @@ Each tile represents indexed logical bytes. Select a folder to drill down or cho
 2. Use **Task center** to pause, resume or cancel. A cancelled scan leaves the previous completed index available. Review skipped entries before interpreting the totals.
 3. Explore **Disk analyzer**, then use <kbd>Ctrl</kbd> + <kbd>F</kbd> to search the index. A large file could be a backup, project or virtual disk. Check its location and purpose.
 4. Run **Duplicates** when you need an exact comparison. Equal-size candidates go through sampled reads, full streaming SHA-256 and byte comparison. Hard links and zero-byte files are excluded from duplicate groups.
-5. Open **Smart organizer** to group by type, year, month, extension or size. Review destinations and name conflicts. **File migration** shows prospective paths and available space. A preview cannot guarantee write access or reserve space.
+5. Open **Smart organizer** to group by type, year, month, extension or size. Review destinations and name conflicts. **File migration** shows prospective paths and available space. The proposed plan does not check write access or reserve space.
 6. Use **Disk history** after a second scan to compare measurements. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to jump to a tool. In **Settings**, adjust language, appearance, file-size units, worker count and excluded or protected paths.
 
 ## What qualifies for cleanup?
 
 Choose **Safe cleanup → Scan temporary files**. The `temp_expired` rule considers only regular `.tmp` files directly inside the current user's local Temp folder, last modified at least seven days ago. It excludes subfolders, protected files and links. Expand a row to inspect why it qualifies. Deselect an item, exclude its folder or protect a path for future plans.
 
-The selected size is an estimate. No bytes are released by a preview. Recycling or quarantining on the same drive can also leave space occupied. This desktop build cannot delete, move, quarantine, overwrite or restore scanned files. The recovery view explains these limits. Keep an independent backup.
+The selected size is an estimate. Reviewing the cleanup list does not free disk space. Recycling or quarantining on the same drive can also leave space occupied. This desktop build cannot delete, move, quarantine, overwrite or restore scanned files. The recovery view explains these limits. Keep an independent backup.
 
 ## Installation and compatibility
 
 - **Primary target** · Windows 11 x64. Windows 10 22H2 x64 is a compatibility target awaiting separate verification. ARM64 is planned.
-- **Install**　Use one package. The cross-built per-user Setup includes the Microsoft WebView2 bootstrapper. If WebView2 is missing, connect to the internet during installation. The cross-built MSI requires an existing runtime. No developer tools are required. Verify SHA-256 before installing. Unsigned packages may trigger SmartScreen. Keep Windows protections enabled.
-- **Artifacts**　Use the corresponding delivery archive or a successful [Windows workflow](https://github.com/shark2385/DiskShelf/actions/workflows/release.yml). The source ZIP does not include binaries.
+- **Install**　Use one package. The cross-built per-user Setup includes the Microsoft WebView2 bootstrapper. If WebView2 is missing, connect to the internet during installation. The cross-built MSI requires an existing runtime. No developer tools are required. Verify SHA-256 before installing. If Windows blocks installation, keep its protections enabled.
+- **Artifacts**　Get the installers and checksums on the [release page](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview), or build them with a successful [Windows workflow](https://github.com/shark2385/DiskShelf/actions/workflows/release.yml). The source ZIP does not include binaries.
 
 ## Build from source
 
