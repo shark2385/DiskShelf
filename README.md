@@ -16,6 +16,8 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
+[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Installation](#installation-and-compatibility)
+
 ## Screenshots
 
 **Disk overview**
@@ -31,6 +33,29 @@
 > Download and run Setup.exe, then open DiskShelf from the Start menu. See [known limitations](release-kit/KNOWN_ISSUES.md) for compatibility and feature details.
 
 [Build status report](release-kit/BUILD_REPORT.md) · [Test coverage](release-kit/TEST_REPORT.md) · [Safety audit](release-kit/SECURITY_AUDIT.md) · [Roadmap](ROADMAP.md)
+
+## Features
+
+| Map disk usage | Find large files | Verify duplicates |
+| :--- | :--- | :--- |
+| Click through the space map to see which folders take up the most space. | Filter by size, type, or extension to find large videos, archives, and old projects. | Compare contents, not names, so renamed copies can still appear in the same group. |
+
+- **Track changes over time.** Rescan the same location and compare results in Disk history.
+- **Export scan results.** Save a CSV or JSON for later review. Check for original paths before sharing an export.
+
+## Quick start
+
+1. Open DiskShelf, press <kbd>Ctrl</kbd> + <kbd>O</kbd>, and pick a familiar folder such as Downloads.
+2. After the scan, click the largest tile on the space map or open **Large files** and sort by size.
+3. To check for copies, open **Duplicates**, select **Find duplicates**, and review the paths in each match group.
+
+## When to use it
+
+- **Your system drive is nearly full.** Find the largest files, then use the space map to see which folders hold them.
+- **You have several copies of a photo archive or project.** Check if they really match rather than relying on names and dates.
+- **Free space keeps shrinking.** Scan the same folder again in a few days and compare in Disk history.
+
+> **Privacy tip:** Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> to mask names and paths before sharing a screenshot.
 
 ## Reading the space map
 
