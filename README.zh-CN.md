@@ -1,3 +1,7 @@
+> **[下载 Windows x64 安装包（Setup.exe）](https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe)**
+>
+> 下载后双击安装，再从开始菜单打开 DiskShelf。无需下载源码。[MSI、SHA-256 和版本说明](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
+
 <p align="center">
   <img src="assets/branding/logo.svg" alt="DiskShelf" width="56">
 </p>
@@ -7,16 +11,16 @@
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
 <p align="center">
-  <kbd>v0.1.0-preview</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>离线使用</kbd> &nbsp; <kbd>MIT</kbd>
+  <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>离线使用</kbd> &nbsp; <kbd>MIT</kbd>
 </p>
 
 ![临时目录实际扫描 · Chromium 与 Rust 服务](assets/screenshots/scan-preview-zh.png)
 
 上图来自 Linux 测试目录的真实扫描。Windows 原生窗口仍待验证。
 
-**哪些文件占满了磁盘？** DiskShelf 让你从一块磁盘逐层找到具体文件，确认哪些副本内容完全相同，还能预览杂乱的下载目录整理后会是什么样。分析在本机完成，无需注册，无广告、无遥测。
+**哪些文件占满了磁盘？** DiskShelf 让你从一块磁盘逐层找到具体文件，确认哪些副本内容完全相同，还能查看下载目录的整理方案。分析在本机完成，无需注册，无广告、无遥测。
 
-> **Windows x64 预览版**　已交叉构建 Setup 与 MSI。请查看 [安装说明](INSTALL.zh-CN.md) 和 [已知问题](release-kit/KNOWN_ISSUES.md)。未签名，尚未通过 Windows 实机验收。扫描只读，整理、清理、迁移和恢复操作保持禁用。
+> **Windows x64**　扫描只读，当前版本不会整理、清理、迁移或恢复文件。Windows 实机验证尚未完成。详见[安装说明](INSTALL.zh-CN.md)和[已知问题](release-kit/KNOWN_ISSUES.md)。
 
 [构建报告](release-kit/BUILD_REPORT.md) · [测试记录](release-kit/TEST_REPORT.md) · [安全审计](release-kit/SECURITY_AUDIT.md) · [路线图](ROADMAP.md)
 
@@ -30,19 +34,19 @@
 2. 通过**任务中心**暂停、继续或取消。取消扫描会保留上一次完整索引。解读结果前请留意跳过的项目数。
 3. 在**磁盘分析**逐层查看目录，按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索索引。大文件可能是重要备份、工程或虚拟磁盘，先确认用途。
 4. 打开**重复文件**发起检测。程序先按大小分组，再抽样筛选、流式计算完整 SHA-256，最后逐字节比较。硬链接和空文件不进入重复分组。
-5. 在**智能整理**按类型、年份、年月、扩展名或大小区间预览去向，检查同名冲突。**文件迁移**可查看拟定目标和可用空间。预览不测试写入权限，也不会预留磁盘空间。
+5. 在**智能整理**按类型、年份、年月、扩展名或大小区间查看建议去向，检查同名冲突。**文件迁移**可查看拟定目标和可用空间。方案不检查写入权限，也不会预留磁盘空间。
 6. 同一位置至少扫描两次后可在**磁盘历史**查看变化。按 <kbd>Ctrl</kbd> + <kbd>K</kbd> 搜索工具。在**设置**调整语言、主题、容量单位、扫描线程、排除目录和保护路径。
 
-## 什么文件会进入清理预览？
+## 哪些文件会列为清理候选？
 
 打开**安全清理 → 扫描临时目录**。`temp_expired` 仅考虑当前用户本地 Temp 目录第一层、至少 7 天未修改的普通 `.tmp` 文件。子目录、受保护文件和链接均排除。展开一行可检查入选原因，也能取消勾选、排除所在目录或将路径加入保护列表。
 
-勾选大小是候选文件的估算值。预览不会释放空间，移入同盘隔离区或回收站也可能继续占用空间。当前桌面版不执行删除、移动、隔离、覆盖或还原扫描文件的操作。恢复中心说明了这些限制。重要文件请保留独立备份。
+勾选大小是候选文件的估算值。查看候选列表不会释放空间，移入同盘隔离区或回收站也可能继续占用空间。当前桌面版不执行删除、移动、隔离、覆盖或还原扫描文件的操作。恢复中心说明了这些限制。重要文件请保留独立备份。
 
 ## 安装与兼容性
 
 - **首要目标**为 Windows 11 x64。Windows 10 22H2 x64 兼容性待单独验证，ARM64 列入后续计划。
-- **安装**　普通用户优先选择 Setup。缺少 WebView2 时，微软引导程序需要联网。交叉构建的 MSI 需要预装运行时。任选一种即可，无需开发工具。请先核对同批次的 SHA-256，保留系统防护。未签名程序可能触发 SmartScreen。
+- **安装**　普通用户优先选择 Setup。缺少 WebView2 时，微软引导程序需要联网。交叉构建的 MSI 需要预装运行时。任选一种即可，无需开发工具。请先核对同批次的 SHA-256，保留系统防护。
 - **构建产物**　请从对应交付包或成功的 [Windows 工作流](https://github.com/shark2385/DiskShelf/actions/workflows/release.yml) 获取。源码 ZIP 不含二进制。
 
 ## 从源码构建
