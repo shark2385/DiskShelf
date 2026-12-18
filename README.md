@@ -1,36 +1,32 @@
-> **[下载 Windows x64 安装包 · Download Setup.exe](https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe)**
->
-> Windows x64 · [MSI、SHA-256 和版本说明 / All release assets](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
-
 <p align="center">
-  <img src="assets/branding/logo.svg" alt="DiskShelf" width="56">
+  <img src="assets/branding/logo.svg" alt="" width="58">
 </p>
 
 <h1 align="center">DiskShelf</h1>
 
-<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center">Find out what fills your drive, identify large files, and check for duplicates. Offline and read-only.</p>
 
 <p align="center">
-  <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>Offline</kbd> &nbsp; <kbd>MIT</kbd>
+  <a href="https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe"><strong>Download for Windows (Setup.exe)</strong></a><br>
+  Windows x64 · v0.1.0
 </p>
 
-**A Smarter Way to Manage Your Disk.** DiskShelf helps you trace a full drive back to individual files, verify identical copies, and see where a folder of mixed downloads could go. It runs locally without an account, ads or telemetry.
+<p align="center">
+  <a href="https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview">All downloads &amp; checksums</a> · <a href="#installation-and-compatibility">Installation</a><br>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
 ## Screenshots
 
-DiskShelf scanning sample files in a temporary directory. Captured with the Rust scan engine on Linux; Windows desktop validation is pending.
-
-### Disk overview
+**Disk overview**
 
 ![Disk overview](assets/screenshots/scan-preview.png)
 
-### Large files
+| Large files | Duplicate files |
+| :---: | :---: |
+| [![Large files](assets/screenshots/large-files.png)](assets/screenshots/large-files.png) | [![Duplicate files](assets/screenshots/duplicate-files.png)](assets/screenshots/duplicate-files.png) |
 
-![Large files](assets/screenshots/large-files.png)
-
-### Duplicate files
-
-![Duplicate files](assets/screenshots/duplicate-files.png)
+*Sample files scanned by DiskShelf in a Linux test environment. Native Windows validation is pending.*
 
 > **Windows x64** · Download Setup.exe above, double-click it, and open DiskShelf from the Start menu. Scans are read-only; cleanup, organization, migration and recovery do not change your files. See [known limitations](release-kit/KNOWN_ISSUES.md).
 

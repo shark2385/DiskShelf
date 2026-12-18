@@ -1,36 +1,32 @@
-> **[下载 Windows x64 安装包（Setup.exe）](https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe)**
->
-> 下载后双击安装，再从开始菜单打开 DiskShelf。无需下载源码。[MSI、SHA-256 和版本说明](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
-
 <p align="center">
-  <img src="assets/branding/logo.svg" alt="DiskShelf" width="56">
+  <img src="assets/branding/logo.svg" alt="" width="58">
 </p>
 
 <h1 align="center">DiskShelf</h1>
 
-<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
+<p align="center">看看磁盘空间都用在哪，找出大文件和重复文件。无需联网，扫描只读。</p>
 
 <p align="center">
-  <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>离线使用</kbd> &nbsp; <kbd>MIT</kbd>
+  <a href="https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe"><strong>下载 Windows 安装包（Setup.exe）</strong></a><br>
+  Windows x64 · v0.1.0
 </p>
 
-**哪些文件占满了磁盘？** DiskShelf 让你从一块磁盘逐层找到具体文件，确认哪些副本内容完全相同，还能查看下载目录的整理方案。分析在本机完成，无需注册，无广告、无遥测。
+<p align="center">
+  <a href="https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview">其他下载与校验</a> · <a href="INSTALL.zh-CN.md">安装说明</a><br>
+  <strong>简体中文</strong> · <a href="README.md">English</a>
+</p>
 
 ## 界面截图
 
-使用 DiskShelf 扫描临时目录里的样例文件。截图来自 Linux 测试环境，Windows 桌面版仍待实机验证。
-
-### 磁盘概览
+**磁盘概览**
 
 ![磁盘概览](assets/screenshots/scan-preview-zh.png)
 
-### 大文件列表
+| 大文件列表 | 重复文件结果 |
+| :---: | :---: |
+| [![大文件列表](assets/screenshots/large-files-zh.png)](assets/screenshots/large-files-zh.png) | [![重复文件结果](assets/screenshots/duplicate-files-zh.png)](assets/screenshots/duplicate-files-zh.png) |
 
-![大文件列表](assets/screenshots/large-files-zh.png)
-
-### 重复文件结果
-
-![重复文件结果](assets/screenshots/duplicate-files-zh.png)
+*截图来自 DiskShelf 在 Linux 测试环境中对样例文件的实际扫描，Windows 实机验证尚未完成。*
 
 > **Windows x64**　扫描只读，当前版本不会整理、清理、迁移或恢复文件。Windows 实机验证尚未完成。详见[安装说明](INSTALL.zh-CN.md)和[已知问题](release-kit/KNOWN_ISSUES.md)。
 
