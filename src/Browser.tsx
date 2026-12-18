@@ -136,13 +136,13 @@ export function Browser({ ui }: { ui: UI }) {
   const mask = ui.mask
   useEffect(() => {
     const timer = setTimeout(() => {
-      setOffset(0)
       useNav.setState({ search: text.trim() })
     }, 220)
     return () => clearTimeout(timer)
   }, [text])
   useEffect(() => {
     write(search)
+    setOffset(0)
   }, [search])
   useEffect(() => {
     setOffset(0)
