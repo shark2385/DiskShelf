@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="B10B38CC-16F1-4A6C-A3AA-5A371F31C273" Name="DiskShelf" Language="1033" Version="0.1.0" Manufacturer="DiskShelf contributors" UpgradeCode="3A3A2AA3-EAD1-556D-A883-13CD6DC99A93">
-    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="DiskShelf 0.1.0-preview"/>
+  <Product Id="D0253A97-D904-4CDF-8E94-45ADB36B0BB8" Name="DiskShelf" Language="1033" Version="1.0.2" Manufacturer="DiskShelf contributors" UpgradeCode="3A3A2AA3-EAD1-556D-A883-13CD6DC99A93">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Description="DiskShelf 1.0.2"/>
     <Media Id="1" Cabinet="app.cab" EmbedCab="yes"/>
     <Icon Id="DiskShelf.ico" SourceFile="icon.ico"/>
     <Property Id="ARPPRODUCTICON" Value="DiskShelf.ico"/>
@@ -26,7 +26,7 @@
               <File Id="Loader" Source="WebView2Loader.dll"/>
               <File Id="License" Source="LICENSE.txt"/>
               <File Id="ThirdParty" Source="THIRD_PARTY_LICENSES.txt"/>
-              <RegistryValue Root="HKCU" Key="Software\DiskShelf\Installer" Name="MsiVersion" Type="string" Value="0.1.0-preview" KeyPath="yes"/>
+              <RegistryValue Root="HKCU" Key="Software\DiskShelf\Installer" Name="MsiVersion" Type="string" Value="1.0.2" KeyPath="yes"/>
               <RemoveFolder Id="RemoveInstall" On="uninstall"/>
             </Component>
           </Directory>

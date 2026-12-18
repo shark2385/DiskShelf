@@ -1,0 +1,20 @@
+stage102checked/DiskShelf-1.0.2-x64-Setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
+7f036bb94d82314cdb2a49b5775f72da1673dc8a43392016cd8b1d127bea2dab  stage102checked/DiskShelf-1.0.2-x64-Setup.exe
+No signature found
+Unable to extract existing signature
+PE checksum   : 00571073
+Failed
+Not signed: stage102checked/DiskShelf-1.0.2-x64-Setup.exe
+stage102checked/DiskShelf-1.0.2-x64.msi: Composite Document File V2 Document, Little Endian, Os: Windows, Version 5.0, MSI Installer, Code page: 1252, Title: Installation Database, Subject: DiskShelf 1.0.2, Author: DiskShelf contributors, Keywords: Installer, Comments: This installer database contains the logic and data required to install DiskShelf., Template: x64;1033, Revision Number: {8022E6FA-F886-4DB0-97BA-05141182D267}, Create Time/Date: Fri Dec 18 10:03:29 2026, Last Saved Time/Date: Fri Dec 18 10:03:29 2026, Number of Pages: 500, Number of Words: 10, Name of Creating Application: msitools 0.106, Security: 2
+2f8073e2188e238b01656c647f4afdfa3c4b7f4c62b986062934f88ba43fed30  stage102checked/DiskShelf-1.0.2-x64.msi
+MSI file has no signature
+Unable to extract existing signature
+Failed
+Not signed: stage102checked/DiskShelf-1.0.2-x64.msi
+/workspace/DiskShelf/src-tauri/target/x86_64-pc-windows-gnu/release/DiskShelf.exe: PE32+ executable for MS Windows 5.02 (GUI), x86-64 (stripped to external PDB), 10 sections
+eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  /workspace/DiskShelf/src-tauri/target/x86_64-pc-windows-gnu/release/DiskShelf.exe
+No signature found
+Unable to extract existing signature
+PE checksum   : 00C33337
+Failed
+Not signed: /workspace/DiskShelf/src-tauri/target/x86_64-pc-windows-gnu/release/DiskShelf.exe

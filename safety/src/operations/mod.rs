@@ -1,4 +1,4 @@
-//! Isolated lab backend. The application links none of this code.
+//! Verified file operations. Experimental shell recycling stays isolated.
 //! Requests come from a native, trusted caller, never from serialized rows.
 use crate::{policy, preview, PlanItem};
 use serde_json::json;
@@ -18,6 +18,9 @@ mod platform;
 #[path = "linux.rs"]
 mod platform;
 
+mod managed;
+pub use managed::*;
+
 pub enum Intent<'a> {
     Organize {
         output: &'a Path,
@@ -32,14 +35,14 @@ pub enum Intent<'a> {
         vault: &'a Path,
         limit: u64,
     },
-    #[cfg(windows)]
+    #[cfg(all(windows, feature = "experimental-operations"))]
     Recycle {
         vault: &'a Path,
         limit: u64,
     },
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Eq, PartialEq)]
 struct Fingerprint {
     id: (u64, u128),
     size: u64,
@@ -156,7 +159,7 @@ pub fn prepare(
             vault,
             limit,
         } => ("migrate", Some(output), "", Some((vault, limit)), false),
-        #[cfg(windows)]
+        #[cfg(all(windows, feature = "experimental-operations"))]
         Intent::Recycle { vault, limit } => ("cleanup", None, "", Some((vault, limit)), true),
     };
     let mut row = preview(root, &[source.into()], protected, mode, output, group).remove(0);
@@ -348,6 +351,10 @@ impl Pending {
             "organize-request"
         };
         record(log, stage, from, held, self.copy.as_deref(), &self.expected)?;
+        #[cfg(windows)]
+        if self.copy.is_some() {
+            platform::require_single_stream(&f)?;
+        }
         let _verified = self
             .copy
             .as_deref()
@@ -367,7 +374,7 @@ impl Pending {
         if fingerprint(&mut f, cancel)? != self.expected {
             return Err(deny("source changed after copy"));
         }
-        #[cfg(windows)]
+        #[cfg(all(windows, feature = "experimental-operations"))]
         let expected = if self.recycle {
             // A separately verified vault copy remains available even if the
             // operating system later empties its Recycle Bin.
@@ -381,7 +388,7 @@ impl Pending {
             platform::rename(&f, from, held)?;
             self.expected
         };
-        #[cfg(target_os = "linux")]
+        #[cfg(not(all(windows, feature = "experimental-operations")))]
         let expected = {
             validate_dest(held, &self.protected)?;
             platform::rename(&f, from, held)?;

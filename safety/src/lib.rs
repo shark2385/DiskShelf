@@ -7,10 +7,7 @@ use std::{
 };
 
 mod classify;
-#[cfg(all(
-    feature = "experimental-operations",
-    any(windows, all(test, target_os = "linux"))
-))]
+#[cfg(all(feature = "managed-operations", any(windows, target_os = "linux")))]
 pub mod operations;
 mod policy;
 #[cfg(test)]

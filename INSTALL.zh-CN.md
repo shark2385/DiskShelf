@@ -1,39 +1,32 @@
-# DiskShelf v0.1.0-preview 安装说明
+# DiskShelf v1.0.2 安装与使用
 
-优先面向 Windows 11 x64。Windows 10 22H2 x64 仍待兼容性测试。随交付包提供的是 Linux 交叉构建的 Windows 程序，已做解包、兼容层离线安装和卸载检查。Windows 实机启动尚未验收。建议先在测试机上试用。
+## 选择安装包
 
-## 选一个安装包
+优先面向 Windows 11 x64。Windows 10 22H2 x64 待验证。此包是由 Linux 交叉编译的 Windows 安装包，尚未完成真实 Windows 桌面验收。请优先在测试机使用。
 
-| 文件 | 用途 |
-| --- | --- |
-| DiskShelf-0.1.0-preview-x64-Setup.exe | 推荐。按当前用户安装，内置微软 WebView2 引导程序。若缺少运行时，首次安装需要联网。 |
-| DiskShelf-0.1.0-preview-x64.msi | 适合已装 WebView2 的电脑。此交叉构建的 MSI 会检查运行时，缺少时请用 Setup 或先安装微软运行时。 |
+- **DiskShelf-1.0.2-x64-Setup.exe** 适合一般用户。当前用户安装，包含微软 WebView2 引导程序。若电脑没有运行时，需要联网安装。
+- **DiskShelf-1.0.2-x64.msi** 供已有 Microsoft Edge WebView2 Evergreen Runtime 的机器使用。缺少运行时时请先从[微软下载](https://developer.microsoft.com/microsoft-edge/webview2/)或选择 Setup。
+- 两种安装方式只选一个。旧版或另一安装格式请先卸载。运行软件无需 Node.js、Rust、Git 或开发工具。
 
-两种格式任选一个。切换格式或换用后续 Windows Runner 生成的包前，请先退出应用并卸载旧版。无需安装 Node.js、Rust、Git 或开发工具。WebView2 与 Edge 浏览器是两个组件。
+## 安装
 
-## 校验和安装
+1. 解压完整交付 ZIP。打开 PowerShell，在解压目录运行下面的命令，将结果与同批 SHA256SUMS.txt 逐字核对。文件来源不可信或校验不符时停止。
+2. 双击一个安装包。两个 DiskShelf 安装包均未签名。SmartScreen 可能显示未知发布者。请遵循设备安全策略，不要关闭安全软件。
+3. 从开始菜单打开 DiskShelf。若无法启动，检查 WebView2 和系统架构。交叉构建默认安装到 %LOCALAPPDATA%\Programs\DiskShelf。
 
-1. 把 ZIP 完整解压到本地目录。单独下载时，把安装包和同一批次的 SHA256SUMS.txt 放到一起。请从可信的项目来源获取文件。
-2. 在这个目录打开 PowerShell，执行下面的命令核对散列值。使用 MSI 时把文件名换成上表中的 MSI 文件名。大小写无影响。若值不一致，请停止安装。
+```powershell
+Get-FileHash .\DiskShelf-1.0.2-x64-Setup.exe -Algorithm SHA256
+Get-FileHash .\DiskShelf-1.0.2-x64.msi -Algorithm SHA256
+```
 
-   ~~~powershell
-   Get-FileHash .\DiskShelf-0.1.0-preview-x64-Setup.exe -Algorithm SHA256
-   Get-Content .\SHA256SUMS.txt
-   ~~~
+## 首次使用
 
-3. 双击所选安装包，按向导操作。从开始菜单搜索 **DiskShelf**。本批交叉构建的安装目录是 %LOCALAPPDATA%\Programs\DiskShelf。MSI 可能只显示进度窗口。程序按当前用户权限运行。
-4. 两个安装包和应用本体均未签名。SmartScreen 可能提示“Windows 已保护你的电脑”或“未知发布者”。SHA-256 可以校验文件是否一致，无法证明发布者身份。请保留安全防护，来源不明、组织策略阻止或不能确认安全时停止安装。
+应用默认显示 C 盘天气。天气只查询容量，扫描由手动启动或已保存的定时任务触发。选择一个可丢弃的目录练习，检查矩形图、搜索、暂停和恢复。建议先配置排除和保护目录。首次观测缺少变化值，预测至少需要 5 个近期观测日。
 
-## 第一次使用
+选择文件后核对完整路径和目标，勾选确认，再通过原生对话框。每项结果单独记录。隔离文件位于原父目录下的 .DiskShelf-Vault，仍占用空间。遇到同名冲突请更换目标或先自行备份。恢复中心的“检查中断记录”只核对状态，不会自动删除遗留副本。
 
-- 在“总览”选择磁盘，或按 Ctrl+O 先扫描一个熟悉的小目录。底栏显示进度，可以暂停、继续、取消。取消后保留上一次完整结果。
-- 点击左侧矩形进入目录，右侧文件类型可以筛选文件。“大文件”默认显示至少 100 MB 的文件。“重复文件”需要单独启动内容校验。
-- 容量条来自系统。树图显示已索引的逻辑字节。权限不足、重解析点、联机占位符、硬链接、文件系统元数据和压缩会造成差异。会跳过无法安全读取的项目。无需为扫描授予管理员权限。
-- 清理、整理、迁移和恢复均未启用文件操作。独立导出报告会新建用户选择的 CSV 或 JSON 文件。报告包含真实路径，即使开启了隐私显示模式也应谨慎分享。
+本包锁定系统临时目录变更、迁移执行、自动清理及永久删除。文件覆盖始终禁止。Windows 回收站由系统界面管理。实际可用空间可能受其他程序影响。
 
-## 排障和卸载
+## 卸载与保留数据
 
-- 缺少运行时时，安装 [微软 WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 或联网重跑 Setup。离线设备可提前准备微软提供的 x64 Evergreen Standalone Installer。
-- 空白界面或无法启动时，请检查运行时、当前账户的本地应用数据目录访问权限，以及安全软件是否隔离了应用或 WebView2Loader.dll。请勿从不明网站单独下载 DLL。
-- 关闭 DiskShelf，在“设置 → 应用 → 已安装的应用”中搜索 DiskShelf 并卸载。系统共享的 WebView2 保留。交叉构建的卸载程序保留 %LOCALAPPDATA%\io.github.shark2385.diskshelf 下的本地索引、偏好和历史。该目录可能包含敏感路径。卸载不会删除已导出的报告或被扫描文件。
-- Windows Runner 使用 Tauri 官方模板，路径、界面和 MSI 权限提示可能不同。请以对应构建的校验清单为准。
+先停用计划，核对恢复中心并恢复需要的项目。退出程序，进入 Windows 设置 → 应用 → 已安装的应用 → DiskShelf → 卸载。请保留 %LOCALAPPDATA%\io.github.shark2385.diskshelf 内的恢复记录和各处 .DiskShelf-Vault，直至完成核对。卸载不会自动还原文件，系统临时目录也可能被其他软件清空。请勿把隔离用作备份。

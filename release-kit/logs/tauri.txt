@@ -1,0 +1,23 @@
+> diskshelf@1.0.2 tauri
+> tauri build --no-bundle --target x86_64-pc-windows-gnu -- --locked
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> diskshelf@1.0.2 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1700 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       0.44 kB │ gzip:   0.30 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2   48.37 kB
+dist/assets/index-C3iEE5Z8.css                       50.70 kB │ gzip:  11.88 kB
+dist/assets/index-DMLO5GP9.js                       430.34 kB │ gzip: 139.15 kB
+✓ built in 2.92s
+   Compiling tauri v2.13.1
+   Compiling diskshelf v1.0.2 (/workspace/DiskShelf/src-tauri)
+    Finished `release` profile [optimized] target(s) in 59.02s
+       Built application at: /workspace/DiskShelf/src-tauri/target/x86_64-pc-windows-gnu/release/DiskShelf.exe

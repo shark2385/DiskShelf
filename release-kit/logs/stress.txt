@@ -1,0 +1,2 @@
+files=100000 dirs=1000 bytes=6400000 threads=2 time=3.1939s
+process_peak_rss=23796 KiB scan_cpu=3.1065s utilization=97.3% (one full core=100%)

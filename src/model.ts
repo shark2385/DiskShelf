@@ -15,7 +15,20 @@ export type View =
   | 'settings'
   | 'tasks'
 export type Task = 'scan' | 'duplicates'
+export type Sky = 'clear' | 'cloudy' | 'overcast' | 'rain' | 'downpour' | 'storm' | 'fog'
 export interface Volume {
+  at: number
+  sky: Sky
+  today: number | null
+  since: number | null
+  alert: boolean
+  anomaly: boolean
+  growth: number | null
+  days_left: number | null
+  confidence: 'high' | 'medium' | 'low' | null
+  forecast: { sky: Sky; free: number }[]
+  history: { date: string; at: number; free: number; sky: Sky }[]
+  recording: boolean
   root: string
   label: string
   total: number
@@ -129,6 +142,10 @@ export interface Plan {
   total: number
 }
 export interface Settings {
+  weatherMotion?: boolean
+  warnUsed?: number
+  warnGiB?: number
+  rule?: { folder: string; ext: string }
   lang: 'en' | 'zh-CN'
   theme: 'dark' | 'light' | 'system'
   privacy: boolean
@@ -138,6 +155,7 @@ export interface Settings {
   excluded: string[]
   defaultRoot: string
   _mica?: boolean
+  _reviewed?: boolean
 }
 export interface UI {
   view: View
@@ -151,6 +169,7 @@ export interface UI {
   selection: string[]
   busy: boolean
   refreshDrives: () => Promise<void>
+  remeasure: () => Promise<void>
   t: (en: string, zh: string) => string
   format: (bytes: number) => string
   date: (unix: number) => string
@@ -184,7 +203,7 @@ export interface Api {
 }
 export const api: Api = {
   ui_ready: () => invoke('ui_ready'),
-  volumes: () => invoke('volumes'),
+  volumes: () => invoke('disk_weather'),
   choose_folder: () => invoke('choose_folder'),
   temp_folder: () => invoke('temp_folder'),
   history: (root) => invoke('history', { root }),

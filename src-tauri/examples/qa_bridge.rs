@@ -12,8 +12,53 @@ fn dispatch(s: &Arc<Service>, root: &str, req: &Value) -> Result<Value> {
     let a = &req["args"];
     let field = |name: &str| a[name].as_str().unwrap_or_default().to_owned();
     Ok(match req["cmd"].as_str().unwrap_or_default() {
+        "prepare_changes"
+            if a["request"]["root"] == root
+                && a["request"]["target"].is_null()
+                && matches!(
+                    a["request"]["mode"].as_str(),
+                    Some(
+                        "rename"
+                            | "quarantine"
+                            | "duplicate"
+                            | "restore"
+                            | "empty"
+                            | "organize"
+                            | "custom"
+                    )
+                ) =>
+        {
+            json!(s.prepare_changes(
+                serde_json::from_value(a["request"].clone()).map_err(|e| e.to_string())?
+            )?)
+        }
+        "commit_changes" => json!(s.commit_changes(
+            a["token"].as_u64().ok_or("token")? as usize,
+            "",
+            |_, _, _| true
+        )?),
+        "operation_progress" => json!(s.operation_progress()),
+        "cancel_changes" => json!(s.cancel_changes()),
+        "changes" => json!(s.changes(a["offset"].as_u64().unwrap_or_default())?),
+        "reconcile" => json!(s.reconcile()?),
+        "cleanup_locations" => json!(Vec::<String>::new()),
+        "schedule" => json!(s.schedule()?),
+        "set_schedule" if a["schedule"]["root"] == root => json!(s.set_schedule(
+            serde_json::from_value(a["schedule"].clone()).map_err(|e| e.to_string())?
+        )?),
         "get_settings" => json!(s.get_settings()?),
         "save_settings" => json!(s.save_settings(&field("json"))?),
+        "save_weather_card" => {
+            let png: Vec<u8> =
+                serde_json::from_value(a["png"].clone()).map_err(|e| e.to_string())?;
+            let output = std::path::Path::new(root).join("weather.png");
+            s.save_card(&png, &output)?;
+            if fs::read(&output).map_err(|e| e.to_string())? != png {
+                return Err("PNG mismatch".into());
+            }
+            json!(true)
+        }
+        "disk_weather" => json!(s.disk_weather()?),
         "volumes" => json!(s.volumes()?),
         "ui_ready" => Value::Null,
         "choose_folder" => json!(root),

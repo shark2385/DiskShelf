@@ -1,16 +1,14 @@
-# Cleanup rule register
+# Cleanup rules · 安全清理
 
-| Field | Value |
-| --- | --- |
-| Identifier | `temp_expired` |
-| Display name | Expired user temporary file · 过期用户临时文件 |
-| Version targets | Windows 11 x64 and Windows 10 22H2 x64, pending native acceptance |
-| Scope | Ordinary files immediately under the current user's known LocalAppData directory plus Temp. Environment overrides cannot broaden the scope. |
-| Eligibility | Extension .tmp, last modification at least seven full days ago, ordinary unrecognized temporary content. A recognized signature for a personal file excludes the item. |
-| Risk | Low candidate risk. Age and signature cannot establish that an application will never need a file again. |
-| Exclusions | Protected paths, system and application locations outside the one permitted scope, links, multiple names for one physical file, offline files, hidden or system files, read-only files and failed metadata or open checks. |
-| Estimate | Sum of eligible logical lengths. A selection subtotal applies to the visible page. No amount is reported as space already freed. |
-| Recovery | No change occurs. There is nothing to restore. A later recycle operation must independently verify recovery support. |
-| Execution | Disabled in the desktop application. A future execution must repeat every check against an authorized handle, record identity, outcome and recovery state, and honor cancellation. |
+| Scope | Direct child | Minimum age | Supplied package |
+| --- | --- | --- | --- |
+| Current user's LocalAppData / Temp | .tmp | 7 days | Manual quarantine |
+| Current user's LocalAppData / D3DSCache | .cache, .bin, .idx | 30 days | Manual quarantine |
+| Windows directory / Temp | .tmp | 7 days | Preview, execution locked |
+| Scheduled user Temp | .tmp | 30 days | Locked pending native review |
 
-The scanner reads previews from the current index. The safety library reopens candidates. A failure to establish eligibility can only block or omit a candidate. Browser profiles, operating-system servicing, installer caches and unrelated personal files have no cleanup rules in this version. See [the implementation](../safety/src/lib.rs) and [the safety tests](../safety/src/tests.rs).
+The user Temp folder comes from the Windows Known Folder API. Arbitrary TEMP environment assignments cannot authorize cleanup. Only ordinary files whose inspected type remains Other are eligible. Recognized documents, protected or excluded paths, linked or redirected items, other owners and unavailable files are refused. Access checks run again before a change. No recursive cache purge, browser data removal, Windows Update cleanup, registry edits or elevation.
+
+In a reviewed native build an authorized interval job can quarantine at most 50 files totaling at most 256 MiB per run. It considers at most 500 indexed candidates. The schedule runs while the app is open. Automatic permanent deletion is never allowed.
+
+隔离在文件原父目录的 .DiskShelf-Vault 中保留实体，名称由卷和文件标识组成。目录属于普通文件夹，系统临时文件清理工具可能移除其中内容。请尽快确认或恢复。隔离不会释放文件占用。实际可用空间变化由系统前后读数得出，可能包含其他进程的活动。恢复要求原位置存在、无冲突，且身份和内容仍一致。

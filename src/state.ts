@@ -84,6 +84,10 @@ export function useDesktop(): UI {
     [logs, setLogs] = useState<Log[]>([])
   const [revision, refresh] = useState(0)
   const [pending, setPending] = useState(false)
+  const persisted = useRef(defaults)
+  const writes = useRef(Promise.resolve())
+  const reading = useRef(0)
+  const alerts = useRef(new Map<string, string>())
   const loading = useRef(false)
   const generation = useRef(0)
   const t = (en: string, zh: string) => translate(settings.lang, en, zh)
@@ -91,26 +95,77 @@ export function useDesktop(): UI {
     notify(
       settings.privacy ? t('Request failed. Check access.', '请求失败，请检查权限。') : String(error),
     )
-  async function save(patch: Partial<Settings>) {
-    const next = { ...settings, ...patch }
+  async function remeasure() {
+    const seq = ++reading.current
     try {
-      await api.save_settings(JSON.stringify(next))
-      setSettings(next)
-      if (patch.privacy) notify('')
+      const v = await api.volumes()
+      if (seq !== reading.current) return
+      setVolumes(v)
+      if (!root || (volumes.some((d) => d.root === root) && !v.some((d) => d.root === root)))
+        changeRoot(v.find((d) => d.root.toLowerCase().startsWith('c:'))?.root || v[0]?.root || '')
     } catch (e) {
       fail(e)
     }
+  }
+  useEffect(() => {
+    const timer = setInterval(() => void remeasure(), 60000)
+    const active = () => {
+      if (document.visibilityState === 'visible') void remeasure()
+    }
+    document.addEventListener('visibilitychange', active)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', active)
+    }
+  }, [volumes, root, settings])
+  useEffect(() => {
+    const triggered = volumes.filter((d) => d.alert)
+    const fresh = triggered.filter(
+      (d) => alerts.current.get(d.root) !== (d.anomaly ? 'growth' : 'space'),
+    )
+    alerts.current = new Map(triggered.map((d) => [d.root, d.anomaly ? 'growth' : 'space']))
+    if (fresh.length)
+      notify(
+        t('Disk Weather · ', '磁盘天气 · ') +
+          (fresh.some((d) => d.anomaly)
+            ? t('Unusual storage growth', '空间占用异常增长')
+            : t('Usage threshold reached', '使用率已达预警阈值')) +
+          '  ' +
+          fresh.map((x) => x.root).join('  '),
+      )
+  }, [volumes])
+  async function save(patch: Partial<Settings>) {
+    // Compose against the most recent successful IPC write, even when
+    // two changes are made before React has rendered the first result.
+    writes.current = writes.current
+      .then(async () => {
+        const next = { ...persisted.current, ...patch }
+        await api.save_settings(JSON.stringify(next))
+        persisted.current = next
+        setSettings(next)
+        if (patch.warnUsed || patch.warnGiB) void remeasure()
+        if (patch.privacy) notify('')
+      })
+      .catch(fail)
+    return writes.current
   }
   useEffect(() => {
     let stale = false
     async function init() {
       const cfg = { ...defaults, ...JSON.parse(await api.get_settings()) } as Settings
       if (stale) return
+      persisted.current = cfg
       setSettings(cfg)
       const v = await api.volumes()
       if (stale) return
       setVolumes(v)
-      changeRoot((v.find((d) => d.root === cfg.defaultRoot) || v[0])?.root || '')
+      changeRoot(
+        (
+          v.find((d) => d.root === cfg.defaultRoot) ||
+          v.find((d) => d.root.toLowerCase().startsWith('c:')) ||
+          v[0]
+        )?.root || '',
+      )
       setStatus(await api.status())
       if (!stale) requestAnimationFrame(() => void api.ui_ready().catch(fail))
     }
@@ -136,7 +191,7 @@ export function useDesktop(): UI {
         if (!stale) setLogs(list)
       })
       .catch(fail)
-    if (revision > 0) api.volumes().then(setVolumes).catch(fail)
+    if (revision > 0) void remeasure()
     return () => {
       stale = true
     }
@@ -163,7 +218,30 @@ export function useDesktop(): UI {
     if (!['running', 'paused', 'idle'].includes(next.state)) refresh((x) => x + 1)
   }
   useEffect(() => {
-    if (!active) return
+    if (!active) {
+      const ticket = generation.current
+      let stale = false
+      const timer = window.setInterval(
+        () =>
+          void api
+            .status()
+            .then((next) => {
+              if (
+                !stale &&
+                ticket === generation.current &&
+                !loading.current &&
+                JSON.stringify(next) !== JSON.stringify(status)
+              )
+                update(next)
+            })
+            .catch(() => {}),
+        4000,
+      )
+      return () => {
+        stale = true
+        window.clearInterval(timer)
+      }
+    }
     const ticket = generation.current
     let stale = false
     const timer = window.setTimeout(
@@ -233,9 +311,12 @@ export function useDesktop(): UI {
     notify,
     control,
     start,
+    remeasure,
     refreshDrives: async () => {
       try {
+        const seq = ++reading.current
         const next = await api.volumes()
+        if (seq !== reading.current) return
         setVolumes(next)
         if (!root || (volumes.some((d) => d.root === root) && !next.some((d) => d.root === root)))
           changeRoot(next[0]?.root || '')

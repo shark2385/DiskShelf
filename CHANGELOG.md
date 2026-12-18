@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.2 · Windows x64
+
+- Added Disk Weather for local and removable volumes, trend estimates, usage and growth alerts, motion controls, daily briefings, weather history and anonymized PNG export.
+- Added reviewed same-volume changes, batch naming, an extension rule, duplicate and empty-folder quarantine, user Temp and DirectX rules, restore, interruption checks, and in-app scheduled scans.
+- Added real filesystem service tests and a Windows safety gate. Migration, system Temp writes, permanent deletion and unattended quarantine remain locked in the cross-build. Overwrites are prohibited.
+- Updated the Rust crates, Tauri and both installer versions, CI coverage, runner provenance and bilingual documentation.
+
+新增磁盘天气与本地预测、批量整理及可恢复隔离。详见[版本说明](release-kit/RELEASE_NOTES.md)和[验证记录](release-kit/TEST_REPORT.md)。
+
 ## v0.1.0-preview · Windows x64
 
 - Built unsigned per-user NSIS Setup and MSI packages with an icon, Start menu shortcut, WebView2 dependency handling and uninstall entries. Added release logs, installation instructions and separate Windows validation steps.

@@ -1,15 +1,11 @@
-# Windows 验收清单
+# Native release checklist · v1.0.2
 
-待验收项使用空框。每次记录提交、系统版本、文件系统、DPI、权限、WebView2 版本与安装包散列。请使用不含个人数据的测试账户和测试目录。
+These checks require disposable Windows profiles and test disks. No native box has been checked in this handoff.
 
-- [x] 构建 Windows x64 GNU 程序及两个安装包，校验应用与加载器内容。
-- [x] 在 Wine 下执行离线安装、检查快捷方式、卸载、缺少 WebView2 时拒绝启动。
-- [x] 运行可移植 Rust、Chromium 和真实文件服务测试。记录兼容层失败。
-- [ ] 在 GitHub Windows Runner 上通过 MSVC 构建、测试、WebView2 启动回调和卸载。
-- [ ] Windows 11 x64 和 10 22H2 x64 各用普通账户分别安装两种格式。验证中文用户名、带空格的路径、首次启动、开始菜单、权限、升级、修复、卸载及保留数据范围。
-- [ ] 分别检查已有、缺失和离线 WebView2。测试联网补装、网络失败、取消、重试及 SmartScreen。验证无需任何开发环境。
-- [ ] 检查 100%、125%、150%、200% 缩放和不同 DPI 多屏切换。检查窗口拖动、最小化、还原、关闭、主题、中文字体、系统选取目录、Explorer 定位、剪贴板及应用设置。
-- [ ] 在原生 NTFS 验证隐藏、拒绝访问、被占用、长路径、稀疏、压缩、硬链接、联接循环、替换父目录和云文件。比较扫描前后独立 SHA-256 清单、路径和修改时间。
-- [ ] 验证空盘、拔除可移动盘、磁盘满、扫描与查重暂停取消、应用退出、重启恢复索引、报告不覆盖。记录大目录峰值内存与界面响应。
-- [ ] 在 Windows 复核 Wine 未通过的 6 项。实验性操作只在专用临时测试目录中运行。核对桌面构建不包含实验特性。
-- [ ] 核验源码、对应 Runner 提交与 SHA-256 一致，检查第三方条款、日志脱敏和未签名说明。仅在有授权时发布。
+- [ ] Verify CI on the exact commit, all three Rust lockfiles, NTFS tests and application build. Run both installers on clean Windows 11 x64 and Windows 10 22H2 x64 with WebView2, and test the missing-runtime path separately.
+- [ ] Verify current-user installation, uninstall, shortcut, upgrade, UI-ready IPC, Chinese account and paths, 100–200% DPI, small displays and multiple monitors.
+- [ ] Record hashes and identities of fixtures. Exercise hidden, protected, busy, sparse, encrypted and hard-linked files, junctions, reparse points, alternate streams and paths longer than 260 characters. Check that blocked items stay unchanged.
+- [ ] Test cancellation, opt-out, reauthorization, very large directories, conflicts, copy on full media, unplugging, shutdown and process termination at journal checkpoints. Verify both volumes after recovery.
+- [ ] Exercise a controlled MSVC validation build on disposable media. Check the typed irreversible confirmation, authorized cleanup limits, system Temp ownership and no unrelated modifications. Retain migration backups and prove SHA-256 equivalence.
+- [ ] Check real C, D and removable media. Swap devices under a reused drive letter. Accumulate real readings over five or more days. Compare reported usage, forecasts and alerts to system measurements. Check that shared cards omit identifiers.
+- [ ] Review signatures and notices, recompute checksums after any signing, archive logs, document defects. Only attest to completed Windows checks. Keep the native review input off while evidence is incomplete.

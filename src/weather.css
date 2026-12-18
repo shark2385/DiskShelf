@@ -1,0 +1,366 @@
+.weather {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  overflow: hidden;
+  margin-bottom: 18px;
+  isolation: isolate;
+  background: linear-gradient(125deg, var(--raised), var(--surface) 82%);
+  font-variant-numeric: tabular-nums;
+}
+.wx-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  min-height: 165px;
+  color: #f5f9ff;
+}
+.wx-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.wx-caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 20px 23px;
+  text-shadow: 0 1px 5px #0c203873;
+}
+.wx-title,
+.wx-state,
+.wx-dayline,
+.wx-tabs,
+.wx-foot,
+.wx-line,
+.wx-wait,
+.wx-steps,
+.wx-drive,
+.wx-foot button,
+.wx-days > div {
+  display: flex;
+  align-items: center;
+}
+.wx-title {
+  font-size: 13px;
+  font-weight: 600;
+  gap: 8px;
+  letter-spacing: 0.02em;
+}
+.wx-title span {
+  padding: 1px 8px;
+  margin-left: 2px;
+  background: #091d3047;
+  border: 1px solid #e7f4ff38;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.wx-state {
+  font-weight: 560;
+  letter-spacing: -0.04em;
+  font-size: clamp(23px, 2.6vw, 35px);
+  gap: 11px;
+  line-height: 1.1;
+}
+.wx-caption > span {
+  font-size: 12px;
+  color: #e0eafa;
+  letter-spacing: 0;
+}
+.wx-readings {
+  padding: 22px 24px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.wx-metrics {
+  display: grid;
+  grid-template-columns: 1.12fr 0.94fr 1.18fr 0.98fr;
+  gap: 12px;
+}
+.wx-metrics span,
+.wx-line span,
+.wx-days > div span,
+.wx-dayline span,
+.wx-drive span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.wx-metrics b {
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  display: block;
+  font-size: clamp(15px, 1.45vw, 23px);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.wx-metrics > div:first-child b,
+.wx-dayline svg,
+.wx-drive svg,
+.wx-days svg {
+  color: var(--accent);
+}
+.wx-meter {
+  height: 4px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
+  margin: 13px 0 14px;
+}
+.wx-meter i {
+  background: var(--accent);
+  height: 100%;
+  display: block;
+  border-radius: 6px;
+  transition: width 0.4s ease;
+}
+.wx-alert .wx-meter i {
+  background: var(--amber);
+}
+.wx-line {
+  justify-content: space-between;
+}
+.wx-line strong,
+.wx-days strong {
+  font-weight: 520;
+}
+.wx-wait {
+  gap: 11px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 11px;
+}
+.wx-wait small {
+  font-size: 11px;
+  color: var(--quiet);
+  margin-left: auto;
+}
+.wx-steps {
+  gap: 4px;
+}
+.wx-steps i {
+  background: var(--line);
+  width: 20px;
+  height: 5px;
+  border-radius: 10px;
+}
+.wx-steps i.filled {
+  background: var(--accent);
+}
+.wx-days {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.wx-days > div {
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.wx-days > div span {
+  font-size: 11px;
+}
+.wx-foot {
+  grid-column: 1/-1;
+  gap: 5px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.wx-foot button {
+  gap: 7px;
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.wx-foot button:hover {
+  color: var(--accent);
+}
+.wx-foot .wx-advice {
+  color: var(--text);
+  min-width: 0;
+}
+.wx-foot .wx-advice span,
+.wx-folder {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.wx-folder {
+  max-width: 20vw;
+  display: inline-block;
+  vertical-align: bottom;
+  font-weight: 400;
+  color: var(--muted);
+}
+.wx-advice svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.wx-alert .wx-advice,
+.wx-alert .wx-advice svg,
+.wx-loss {
+  color: var(--amber);
+}
+.wx-tabs {
+  gap: 6px;
+  margin: 19px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wx-tabs button {
+  padding: 11px 12px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.wx-tabs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.wx-drive,
+.wx-dayline {
+  gap: 13px;
+  padding: 13px 6px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.wx-dayline span,
+.wx-drive span {
+  margin-left: auto;
+}
+.wx-detail .wx-outlook {
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.wx-detail .btn.primary {
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+}
+.wx-card {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 11px;
+}
+.wx-unavailable {
+  padding: 16px;
+  margin-bottom: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weather:not(.wx-static) .wx-cloud {
+    animation: wx-drift 25s ease-in-out infinite alternate;
+  }
+  .weather:not(.wx-static) .wx-mist {
+    animation: wx-drift 16s ease-in-out infinite alternate-reverse;
+  }
+  .weather:not(.wx-static) .wx-sun {
+    animation: wx-pulse 8s ease-in-out infinite alternate;
+  }
+  .weather:not(.wx-static) .wx-rain {
+    animation: wx-rain 1.5s linear infinite;
+  }
+  .weather:not(.wx-static) .storm .wx-rain,
+  .weather:not(.wx-static) .downpour .wx-rain {
+    animation-duration: 0.8s;
+  }
+  .weather:not(.wx-static) .wx-lightning {
+    animation: wx-thunder 9s ease-in-out infinite;
+  }
+}
+@keyframes wx-drift {
+  from {
+    transform: translateX(-29px);
+  }
+  to {
+    transform: translateX(32px);
+  }
+}
+@keyframes wx-pulse {
+  from {
+    opacity: 0.78;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wx-rain {
+  from {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20%,
+  75% {
+    opacity: 0.5;
+  }
+  to {
+    transform: translate(-22px, 66px);
+    opacity: 0;
+  }
+}
+@keyframes wx-thunder {
+  0%,
+  60%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+  62% {
+    opacity: 0.65;
+  }
+}
+@container main (max-width:930px) {
+  .weather {
+    grid-template-columns: 33% minmax(0, 1fr);
+  }
+  .wx-readings {
+    padding: 15px;
+  }
+  .wx-caption {
+    padding: 18px 14px;
+  }
+  .wx-state {
+    font-size: 23px;
+    gap: 7px;
+  }
+  .wx-metrics b {
+    font-size: 15px;
+  }
+  .wx-wait small {
+    max-width: 135px;
+  }
+  .wx-steps i {
+    width: 10px;
+  }
+  .wx-foot button:not(.wx-advice) span {
+    display: none;
+  }
+}
+@container main (max-width:740px) {
+  .weather {
+    grid-template-columns: 1fr;
+  }
+  .wx-hero {
+    min-height: 125px;
+  }
+  .wx-state {
+    font-size: 26px;
+    margin: 10px 0;
+  }
+  .wx-metrics b {
+    font-size: 17px;
+  }
+  .wx-wait small {
+    max-width: none;
+  }
+  .wx-steps i {
+    width: 17px;
+  }
+}

@@ -39,15 +39,7 @@ impl Service {
         if let Some(t) = &req.target {
             self.authorized(t)?;
         }
-        let mut protected: Vec<PathBuf> = self
-            .store
-            .preferences()?
-            .protected
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from)
-            .collect();
-        protected.push(self.folder.clone());
+        let protected = self.guards()?;
         let root = Path::new(&req.root);
         let make = |paths: &[PathBuf]| {
             preview(
@@ -70,7 +62,11 @@ impl Service {
                 }
                 paths.push(p.to_path_buf());
             }
-            let rows = make(&paths);
+            let rows = if req.mode == "cleanup" {
+                self.cleanup_rows(paths)
+            } else {
+                make(&paths)
+            };
             return Ok(Plan {
                 total: rows.len() as u64,
                 bytes: rows
@@ -108,45 +104,54 @@ impl Service {
             });
         }
 
-        // The v1 allowlist is intentionally limited to the current user's
-        // local Temp directory. Never enumerate the contents of the whole disk
-        // merely to compute a page of cleanup candidates.
         let mut plan = Plan {
             items: vec![],
             total: 0,
             bytes: 0,
         };
-        let Some(temp) = self.temp.as_deref() else {
-            return Ok(plan);
-        };
-        if !temp.starts_with(root) {
-            return Ok(plan);
-        }
-        q.parent = Some(temp.to_str().ok_or("Unsupported folder")?.to_owned());
-        q.search = ".tmp".into();
-        q.limit = 512;
-        q.offset = 0;
-        loop {
-            let page = self.query(&q)?;
-            let count = page.items.len() as u64;
-            let paths: Vec<_> = page
-                .items
-                .into_iter()
-                .map(|e| PathBuf::from(e.path))
-                .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("tmp")))
-                .collect();
-            for entry in make(&paths).into_iter().filter(|r| r.risk == "low") {
-                plan.bytes = plan.bytes.saturating_add(entry.bytes);
-                if plan.total >= req.offset && (plan.items.len() as u64) < req.limit {
-                    plan.items.push(entry);
-                }
-                plan.total += 1;
+        for temp in ds_safety::operations::cleanup_roots() {
+            if !temp.starts_with(root) {
+                continue;
             }
-            q.offset += count;
-            if q.offset >= page.total || count == 0 {
-                break;
+            q.parent = Some(temp.to_string_lossy().into_owned());
+            q.limit = 512;
+            q.offset = 0;
+            loop {
+                let page = self.query(&q)?;
+                let count = page.items.len() as u64;
+                for row in
+                    self.cleanup_rows(page.items.into_iter().map(|i| i.path.into()).collect())
+                {
+                    plan.bytes += row.bytes;
+                    if plan.total >= req.offset && plan.items.len() < req.limit as usize {
+                        plan.items.push(row);
+                    }
+                    plan.total += 1;
+                }
+                q.offset += count;
+                if count == 0 || q.offset >= page.total {
+                    break;
+                }
             }
         }
         Ok(plan)
+    }
+    fn cleanup_rows(&self, paths: Vec<PathBuf>) -> Vec<PlanItem> {
+        let Ok(protected) = self.guards() else {
+            return vec![];
+        };
+        paths
+            .into_iter()
+            .filter(|p| ds_safety::operations::eligible(p, &protected, false))
+            .map(|p| PlanItem {
+                bytes: p.metadata().map(|m| m.len()).unwrap_or(0),
+                path: p.to_string_lossy().into_owned(),
+                target: None,
+                risk: "low".into(),
+                reason: "temp_expired".into(),
+                conflict: false,
+                recoverable: true,
+            })
+            .collect()
     }
 }

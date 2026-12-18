@@ -108,6 +108,33 @@ pub(super) fn syntax(path: &Path) -> Check<()> {
     Ok(())
 }
 
+pub(crate) fn is_system_temp(dir: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        system_temp().is_some_and(|p| key(&p) == key(dir))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        false
+    }
+}
+#[cfg(windows)]
+pub(crate) fn system_temp() -> Option<PathBuf> {
+    let mut buf = vec![0u16; 32768];
+    // SAFETY: the supplied length is the number of writable UTF-16 units.
+    let n = unsafe {
+        windows_sys::Win32::System::SystemInformation::GetWindowsDirectoryW(
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+        )
+    } as usize;
+    if n == 0 || n >= buf.len() {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16(&buf[..n]).ok()?).join("Temp"))
+}
+
 fn protected_name(name: &str, local_temp: bool) -> bool {
     matches!(
         name,
@@ -164,10 +191,11 @@ pub(super) fn chain(
     if protected.iter().any(|p| lower.starts_with(key(p))) {
         return Err("protected");
     }
-    if lower
-        .iter()
-        .any(|name| protected_name(&name.to_string_lossy(), temp.is_some()))
-    {
+    let system_temp = temp.is_some_and(|t| is_system_temp(t) && lower.starts_with(key(t)));
+    if lower.iter().any(|name| {
+        !(system_temp && name == "windows")
+            && protected_name(&name.to_string_lossy(), temp.is_some())
+    }) {
         return Err("protected");
     }
     for ancestor in path.ancestors().collect::<Vec<_>>().into_iter().rev() {
@@ -234,7 +262,7 @@ pub(super) fn identity(file: &File) -> Check<(u64, u128)> {
             return Err("unavailable");
         }
     }
-    if basic.nNumberOfLinks != 1 {
+    if basic.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY == 0 && basic.nNumberOfLinks != 1 {
         return Err("link");
     }
     Ok((
@@ -247,7 +275,7 @@ pub(super) fn identity(file: &File) -> Check<(u64, u128)> {
 pub(super) fn identity(file: &File) -> Check<(u64, u128)> {
     use std::os::unix::fs::MetadataExt;
     let m = file.metadata().map_err(|_| "unavailable")?;
-    if m.nlink() != 1 {
+    if m.is_file() && m.nlink() != 1 {
         return Err("link");
     }
     Ok((m.dev(), m.ino() as u128))

@@ -1,30 +1,5 @@
-# DiskShelf repository metadata
+# GitHub handoff
 
-Use these values after the owner authorizes repository setup. The address is the intended destination. This file does not assert that a live repository or release exists.
+Repository [shark2385/DiskShelf](https://github.com/shark2385/DiskShelf). Proposed version v1.0.2. Branch from 6a77008330e465d944ca1039b3edbe6035790994 and review [Dot instructions](DOT_HANDOFF.md).
 
-| Field | Value |
-| --- | --- |
-| Repository | `shark2385/DiskShelf` |
-| Address | `https://github.com/shark2385/DiskShelf` |
-| Repository name | DiskShelf |
-| Description | Local Windows disk analysis, space maps, exact duplicate checks and read-only cleanup previews. |
-| Tagline | Make Space. Stay Organized. |
-| Subtitle | A Smarter Way to Manage Your Disk. |
-| Default branch | `main` |
-| License | MIT |
-| Release tag | `v0.1.0-preview` |
-| Release title | DiskShelf v0.1.0-preview — Make Space. Stay Organized. |
-| Social preview | [1280 × 640 PNG](../assets/showcase/social.png) |
-| Default README | [English](../README.md) · [简体中文](../README.zh-CN.md) |
-
-## Topics
-
-Copy all 16 topics, without the commas.
-
-```text
-disk-analyzer, disk-cleanup, file-organizer, storage-management, disk-space, duplicate-finder, treemap, windows, desktop-app, tauri, rust, react, typescript, open-source, offline-first, privacy-first
-```
-
-## Release assets
-
-Use [the bilingual notes](RELEASE_NOTES.md) and the signed-off [release checklist](RELEASE_CHECKLIST.md). Use only the artifacts produced for the tagged commit. Keep the source archive checksum separate from the checksums generated for Windows installers. See [dot handoff](DOT_HANDOFF.md) for the full sequence.
+The release workflow is manually dispatchable and runs on v-prefixed tags. It only uploads artifacts. It does not create a public release. A default or tag build retains the safety locks. Use the [native checklist](RELEASE_CHECKLIST.md), [test report](TEST_REPORT.md) and [release notes](RELEASE_NOTES.md) when deciding release status. Do not mix hashes between builds.

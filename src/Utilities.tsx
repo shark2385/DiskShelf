@@ -1,3 +1,4 @@
+import { Timer } from './Actions'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import {
   Activity,
@@ -369,6 +370,61 @@ function SettingsPage({ ui }: { ui: UI }) {
               </button>
             ))}
           </div>
+          <h2>{t('Disk Weather', '磁盘天气')}</h2>
+          <div className="util-box">
+            <OptionRow
+              label={t('Weather motion', '天气动画')}
+              hint={t('Respects reduced motion in Windows.', '同时遵循 Windows 减少动画设置。')}
+            >
+              <button
+                role="switch"
+                aria-checked={s.weatherMotion !== false}
+                aria-label={t('Weather motion', '天气动画')}
+                className="util-switch"
+                onClick={() => save({ weatherMotion: s.weatherMotion === false })}
+              >
+                <span />
+              </button>
+            </OptionRow>
+            <OptionRow
+              label={t('Usage warning', '使用率预警')}
+              hint={t(
+                'Applies to all local drives. Each is measured separately.',
+                '对所有本地磁盘生效，各盘独立计算。',
+              )}
+            >
+              <select
+                aria-label={t('Usage warning', '使用率预警')}
+                value={s.warnUsed ?? 90}
+                onChange={(e) => save({ warnUsed: +e.target.value })}
+              >
+                {[60, 70, 75, 80, 85, 90, 95, 98].map((n) => (
+                  <option value={n} key={n}>
+                    {n}%
+                  </option>
+                ))}
+              </select>
+            </OptionRow>
+            <OptionRow
+              label={t('Rapid growth warning', '短时增长预警')}
+              hint={t(
+                'Warn on this much free space lost within one hour.',
+                '一小时内可用空间减少达到此值时预警。',
+              )}
+            >
+              <select
+                aria-label={t('Rapid growth warning', '短时增长预警')}
+                value={s.warnGiB ?? 2}
+                onChange={(e) => save({ warnGiB: +e.target.value })}
+              >
+                {[1, 2, 5, 10, 20, 50, 100].map((n) => (
+                  <option value={n} key={n}>
+                    {n} GiB
+                  </option>
+                ))}
+              </select>
+            </OptionRow>
+          </div>
           <h2>{t('Display', '显示')}</h2>
           <div className="util-box">
             <OptionRow label={t('Language', '语言')}>
@@ -435,8 +491,8 @@ function SettingsPage({ ui }: { ui: UI }) {
             <OptionRow
               label={t('Startup drive', '启动时选择的磁盘')}
               hint={t(
-                'Select a drive at startup. Scans are always started manually.',
-                '启动时选中此磁盘，扫描需手动开始。',
+                'Select a drive at startup. You can schedule scans in Tasks.',
+                '启动时选中此磁盘，可在任务中心设置定时扫描。',
               )}
             >
               <select
@@ -444,7 +500,7 @@ function SettingsPage({ ui }: { ui: UI }) {
                 value={s.defaultRoot}
                 onChange={(e) => save({ defaultRoot: e.target.value })}
               >
-                <option value="">{t('First available', '首个可用磁盘')}</option>
+                <option value="">{t('Prefer C:', '优先 C 盘')}</option>
                 {volumes.map((v) => (
                   <option key={v} value={v}>
                     {ui.mask(v)}
@@ -476,8 +532,8 @@ function SettingsPage({ ui }: { ui: UI }) {
           <div className="util-info">
             <ShieldCheck size={17} />
             {t(
-              'System protection stays on. This build only previews changes to your files.',
-              '系统保护始终开启。此版本仅预览对文件的更改。',
+              'System protection stays on. File changes require your approval.',
+              '系统保护始终开启。更改文件需你授权。',
             )}
           </div>
         </>
@@ -509,7 +565,7 @@ function SettingsPage({ ui }: { ui: UI }) {
           <h2>{t('About DiskShelf', '关于 DiskShelf')}</h2>
           <div className="util-box">
             <OptionRow label={t('Version', '版本')}>
-              <span>DiskShelf 0.1.0-preview</span>
+              <span>DiskShelf 1.0.2</span>
             </OptionRow>
             <OptionRow label={t('License', '许可证')}>
               <span>MIT</span>
@@ -1152,6 +1208,7 @@ function TasksPage({ ui }: { ui: UI }) {
           </div>
         </div>
       )}
+      <Timer ui={ui} />
       <div className="util-log-head">
         <h2>{t('Activity log', '操作日志')}</h2>
         <button

@@ -22,6 +22,35 @@ fn write_error(_: io::Error) -> String {
 }
 
 impl Service {
+    pub fn save_card(&self, png: &[u8], file: &Path) -> Result<()> {
+        if png.len() > 2 * 1024 * 1024
+            || !png.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x03\xc0\0\0\x02\x1c")
+            || !png.ends_with(b"IEND\xaeB\x60\x82")
+            || !file
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("png"))
+            || file
+                .file_name()
+                .is_none_or(|v| v.to_string_lossy().contains(':'))
+        {
+            return Err("Invalid weather card or extension".into());
+        }
+        let parent = file.parent().ok_or("Choose a folder")?;
+        check_local(parent, true)?;
+        if file.symlink_metadata().is_ok()
+            || ds_safety::operations::has_vault(file)
+            || self.guards()?.iter().any(|p| file.starts_with(p))
+        {
+            return Err("Choose a new, unprotected file".into());
+        }
+        let mut tmp = NamedTempFile::new_in(parent).map_err(write_error)?;
+        tmp.write_all(png).map_err(write_error)?;
+        tmp.as_file().sync_all().map_err(write_error)?;
+        check_local(parent, true)?;
+        tmp.persist_noclobber(file)
+            .map_err(|_| "Choose a new destination")?;
+        Ok(())
+    }
     /// Only the native save dialog supplies the destination.
     pub fn export_to(&self, root: &str, format: &str, file: &Path) -> Result<()> {
         self.authorized(root)?;

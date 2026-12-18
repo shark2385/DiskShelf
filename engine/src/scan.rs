@@ -137,7 +137,8 @@ impl Pool<'_> {
                         };
                         let path = row.path();
                         let depth = current.depth + 1;
-                        if self.ignore.iter().any(|exclude| same_tree(&path, exclude))
+                        if row.file_name().eq_ignore_ascii_case(".DiskShelf-Vault")
+                            || self.ignore.iter().any(|exclude| same_tree(&path, exclude))
                             || path.to_str().is_none()
                         {
                             self.control.skip();

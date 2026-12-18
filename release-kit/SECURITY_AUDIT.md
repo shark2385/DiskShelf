@@ -1,14 +1,11 @@
-# v0.1.0-preview 安全检查记录
+# DiskShelf v1.0.2 safety review
 
-## 文件边界
+This document records a source review and specific regression tests. It is not an independent certification.
 
-扫描只读打开文件。按物理标识去重，跳过无法验证的路径、重解析点、离线项和不可访问条目。长路径的替代检查同时核对句柄名称、卷序列号和祖先路径。重复检测通过非零长度、抽样、流式 SHA-256、逐字节比较和身份复查筛选。结果有数量和路径内存上限。文件在扫描期间仍可能被外部进程更改。
-
-桌面未启用 experimental-operations。命令白名单没有删除、移动、清理、迁移或恢复命令。没有传入任意文件写入路径的接口。设置和索引写入应用私有目录。报告仅由用户另行选择保存目标，拒绝覆盖。隐私遮挡无法加密数据库，导出报告仍含真实路径。应用以 asInvoker 运行，应用列表以只读方式查询 Windows 注册表。安装包写入安装所需的卸载记录和快捷方式。
-
-## 检查与限制
-
-- [依赖检查](logs/final-web.txt) 中 npm audit 报告 0 项漏洞。许可检查覆盖 573 个 npm 和 Windows Cargo 标识，并检查桌面构建不启用实验操作。
-- 本机用 OSV crates.io 数据快照对三个锁文件做补充比对，3,324 条记录、411 个名称版本组合，没有命中。快照可能过期，版本匹配也有局限。正式 RustSec cargo audit 由 CI 执行，当前未取得该次 CI 的结果。
-- [微软引导程序](logs/final-webview2.txt) 的主签名与时间戳在指定微软根证书下校验通过。验证使用 osslsigncode 的 -ignore-crl，未能验证吊销状态。附加的 EdgeBuild 自签名未通过信任链验证。此结果仅针对引导程序。DiskShelf 安装包及应用未做 Authenticode 签名。
-- Wine 有六项失败，原生 Windows 权限、路径竞争和运行时行为仍需验证。测试范围见 [报告](TEST_REPORT.md)。没有进行独立安全审计。不得据此启用写入操作或关闭系统防护。
+- Scanning and weather sampling read filesystem or volume metadata and update local application databases. The engine uses bounded queues and skips redirections. Duplicate candidates require independent content verification. Paths and hashes can be sensitive.
+- The webview cannot pass executable code or a serialized operation ticket to commit. The backend grants roots, checks index membership, reopens objects, compares identities and hashes, and consults current exclusions. Windows uses current-owner checks and handles that deny competing writes. File movement does not request elevation.
+- Each request requires a reviewed selection and a single-use backend token with a five-minute lifetime. Desktop confirmation is native. Conflicting files are never replaced. The transaction log and per-item tickets support interruption review. Persisted tickets are trusted local account data, not tamper-proof records.
+- The cross-build locks system Temp mutations, unattended cleanup, migration execution and irreversible purge in Rust. Settings cannot enable these operations. Native builds require MSVC and explicit build-time acceptance. The experimental path-based recycle adapter is excluded. The Windows shell owns Recycle Bin actions.
+- Isolation does not reclaim file storage. The source folder and its vault are on the same volume. External deletion, damaged local data, loss of a drive or missing parents can prevent undo. A crash can leave incomplete or duplicate files. Never discard an unidentified copy.
+- Weather sharing renders only rounded usage and localized weather. CSV and JSON reports may include full paths. The share dialog and reports use new files without replacement.
+- [Dependency checks](logs/dependencies.txt) and [Windows failures](logs/windows-tests-wine.txt) are retained. Native NTFS, desktop lifecycle, abrupt power loss and long-running schedules still require [release checks](RELEASE_CHECKLIST.md).

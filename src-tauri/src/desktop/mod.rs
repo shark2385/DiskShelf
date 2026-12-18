@@ -4,6 +4,10 @@ use ds_engine::{Duplicate, Page, Query, Volume};
 use std::sync::Arc;
 use tauri::{Manager, State, WebviewWindow};
 
+// This flag is fixed at compilation. The desktop cannot change it via settings.
+fn native_reviewed() -> bool {
+    cfg!(target_env = "msvc") && option_env!("DISKSHELF_NATIVE_REVIEWED") == Some("1")
+}
 struct Desktop {
     service: Arc<Service>,
     mica: bool,
@@ -14,6 +18,32 @@ async fn work<T: Send + 'static>(worker: impl FnOnce() -> Result<T> + Send + 'st
     tauri::async_runtime::spawn_blocking(worker)
         .await
         .map_err(|_| "Background service stopped")?
+}
+#[tauri::command]
+async fn save_weather_card(
+    state: State<'_, Desktop>,
+    window: WebviewWindow,
+    png: Vec<u8>,
+) -> Result<bool> {
+    let service = state.service.clone();
+    work(move || {
+        let Some(file) = rfd::FileDialog::new()
+            .set_parent(&window)
+            .set_file_name("DiskShelf-Weather.png")
+            .add_filter("PNG", &["png"])
+            .save_file()
+        else {
+            return Ok(false);
+        };
+        service.save_card(&png, &file)?;
+        Ok(true)
+    })
+    .await
+}
+#[tauri::command]
+async fn disk_weather(state: State<'_, Desktop>) -> Result<Vec<diskshelf::Weather>> {
+    let service = state.service.clone();
+    work(move || service.disk_weather()).await
 }
 #[tauri::command]
 async fn volumes(state: State<'_, Desktop>) -> Result<Vec<Volume>> {
@@ -115,6 +145,7 @@ async fn get_settings(state: State<'_, Desktop>) -> Result<String> {
         )
         .map_err(|_| "Invalid settings")?;
         object.insert("_mica".into(), mica.into());
+        object.insert("_reviewed".into(), native_reviewed().into());
         serde_json::to_string(&object).map_err(|_| "Invalid settings".into())
     })
     .await
@@ -161,6 +192,94 @@ async fn export_report(
         Ok(true)
     })
     .await
+}
+
+use diskshelf::{Change, Outcome, Proposal, Request, Schedule};
+fn approve(msg: String) -> bool {
+    rfd::MessageDialog::new()
+        .set_title("DiskShelf · 确认 / Confirm")
+        .set_description(msg)
+        .set_level(rfd::MessageLevel::Warning)
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
+}
+#[tauri::command]
+async fn prepare_changes(state: State<'_, Desktop>, request: Request) -> Result<Proposal> {
+    let service = state.service.clone();
+    if !native_reviewed()
+        && (matches!(request.mode.as_str(), "purge" | "migrate")
+            || (request.mode == "cleanup"
+                && request
+                    .paths
+                    .iter()
+                    .any(|p| ds_safety::operations::in_system_temp(std::path::Path::new(p)))))
+    {
+        return Err("Disabled until Windows verification / 等待 Windows 安全验证".into());
+    }
+    work(move || service.prepare_changes(request)).await
+}
+#[tauri::command]
+async fn commit_changes(
+    state: State<'_, Desktop>,
+    token: usize,
+    phrase: String,
+) -> Result<Outcome> {
+    let service = state.service.clone();
+    work(move||service.commit_changes(token,&phrase,|mode,count,path|{
+        let warning=if mode=="purge" {"永久删除隔离文件，无法撤销。\nPermanently delete the isolated file? This cannot be undone."}
+        else {"确认执行已检查的操作？\nApply these reviewed changes?"};
+        approve(format!("{warning}\n\n{mode} · {count}\n{}",path.display()))
+    })).await
+}
+#[tauri::command]
+async fn changes(state: State<'_, Desktop>, offset: u64) -> Result<Vec<Change>> {
+    let service = state.service.clone();
+    work(move || service.changes(offset)).await
+}
+#[tauri::command]
+fn cancel_changes(state: State<'_, Desktop>) {
+    state.service.cancel_changes();
+}
+#[tauri::command]
+fn operation_progress(state: State<'_, Desktop>) -> [usize; 2] {
+    state.service.operation_progress()
+}
+#[tauri::command]
+async fn reconcile(state: State<'_, Desktop>) -> Result<usize> {
+    let service = state.service.clone();
+    work(move || service.reconcile()).await
+}
+#[tauri::command]
+async fn cleanup_locations(state: State<'_, Desktop>) -> Result<Vec<String>> {
+    let service = state.service.clone();
+    work(move || service.cleanup_locations()).await
+}
+#[tauri::command]
+async fn schedule(state: State<'_, Desktop>) -> Result<Schedule> {
+    let service = state.service.clone();
+    work(move || service.schedule()).await
+}
+#[tauri::command]
+async fn set_schedule(state: State<'_, Desktop>, schedule: Schedule) -> Result<()> {
+    let service = state.service.clone();
+    work(move||{
+        if schedule.cleanup && !native_reviewed(){return Err("Automatic cleanup disabled".into())}
+        if schedule.minutes!=0{
+            let note=if schedule.cleanup {"允许自动隔离 30 天以上的用户 .tmp 文件？不会永久删除。\nAllow automatic quarantine of user .tmp files older than 30 days?"}
+            else {"仅在应用打开时定时扫描？\nSchedule scans while DiskShelf is open?"};
+            if !approve(format!("{note}\n{} min · {}",schedule.minutes,schedule.root)){return Err("Not confirmed".into())}
+        }
+        service.set_schedule(schedule)
+    }).await
+}
+#[tauri::command]
+async fn recycle_info() -> Result<[i64; 2]> {
+    work(shell::recycle_info).await
+}
+#[tauri::command]
+async fn open_recycle() -> Result<()> {
+    work(shell::open_recycle).await
 }
 
 // The runner verifies that the installed WebView can load the embedded UI
@@ -212,18 +331,44 @@ pub fn run() {
             let local = app.path().app_local_data_dir()?;
             let temp = app.path().local_data_dir().ok().map(|d| d.join("Temp"));
             let service = Arc::new(Service::new(local, temp)?);
+            let timer = Arc::downgrade(&service);
+            std::thread::Builder::new()
+                .name("diskshelf-schedule".into())
+                .spawn(move || {
+                    while let Some(s) = timer.upgrade() {
+                        if let Err(e) = s.tick_with_policy(native_reviewed()) {
+                            eprintln!("Scheduled scan: {e}");
+                        }
+                        drop(s);
+                        std::thread::sleep(std::time::Duration::from_secs(30));
+                    }
+                })?;
             app.manage(Desktop { service, mica });
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(state) = window.try_state::<Desktop>() {
+                    state.service.cancel_changes();
                     let _ = state.service.control("cancel");
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
+            prepare_changes,
+            commit_changes,
+            changes,
+            cancel_changes,
+            operation_progress,
+            reconcile,
+            cleanup_locations,
+            schedule,
+            set_schedule,
+            recycle_info,
+            open_recycle,
             ui_ready,
+            save_weather_card,
+            disk_weather,
             volumes,
             choose_folder,
             temp_folder,

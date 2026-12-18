@@ -1,14 +1,14 @@
-Compiling ds_engine v0.1.0 (./engine)
-    Finished `release` profile [optimized] target(s) in 0.51s
-  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/8dd382b1b45e9a26/out/ds_engine-8dd382b1b45e9a26.exe)
-  Executable tests/index.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/02f96affd3cfa938/out/index-02f96affd3cfa938.exe)
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/8dd382b1b45e9a26/out/ds_engine-8dd382b1b45e9a26.exe
+Finished `release` profile [optimized] target(s) in 0.04s
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/a92d03b933e4d1b4/out/ds_engine-a92d03b933e4d1b4.exe)
+  Executable tests/index.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/7d44ed7e79ef61ad/out/index-7d44ed7e79ef61ad.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/a92d03b933e4d1b4/out/ds_engine-a92d03b933e4d1b4.exe
 
-running 0 tests
+running 1 test
+test platform::tests::reads_plain_file_by_its_verified_handle ... ok
 
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/02f96affd3cfa938/out/index-02f96affd3cfa938.exe
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/7d44ed7e79ef61ad/out/index-7d44ed7e79ef61ad.exe
 
 running 14 tests
 test bounded_directory_queue_has_no_starvation ... ok
@@ -31,7 +31,7 @@ failures:
 
 ---- windows_junction_cannot_escape_or_loop stdout ----
 
-thread 'windows_junction_cannot_escape_or_loop' (520) panicked at tests/index.rs:337:5:
+thread 'windows_junction_cannot_escape_or_loop' (248) panicked at tests/index.rs:339:5:
 assertion failed: status.success()
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
@@ -39,14 +39,15 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 failures:
     windows_junction_cannot_escape_or_loop
 
-test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.76s
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.92s
 
 Suite exited 101
     Finished `release` profile [optimized] target(s) in 0.15s
-  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/f35482a710c3624d/out/ds_safety-f35482a710c3624d.exe)
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/f35482a710c3624d/out/ds_safety-f35482a710c3624d.exe
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/fb572051eb7cb955/out/ds_safety-fb572051eb7cb955.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/fb572051eb7cb955/out/ds_safety-fb572051eb7cb955.exe
 
-running 21 tests
+running 22 tests
+test operations::managed::tests::cleanup_rules_filter_extensions_ages_protection_and_links ... ok
 test operations::tests::cancellation_between_blocks_does_not_publish_partial_data ... ok
 test operations::tests::changed_identity_or_same_length_edit_aborts ... ok
 test operations::tests::changed_recovery_object_is_never_restored ... FAILED
@@ -56,7 +57,7 @@ test operations::tests::destination_link_substituted_after_approval_is_rejected 
 test operations::tests::failed_journal_or_capacity_check_stops_changes ... ok
 test operations::tests::new_target_and_new_hard_link_never_overwritten ... ok
 test operations::tests::no_approval_cancel_or_new_protection_preserves_source ... ok
-test operations::tests::reversible_move_skips_restore_conflict_and_can_retry ... FAILED
+test operations::tests::reversible_move_skips_restore_conflict_and_can_retry ... ok
 test operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact ... FAILED
 test tests::all_buckets_and_unknown_group ... ok
 test tests::destination_and_internal_case_collisions_block_both ... ok
@@ -73,67 +74,87 @@ failures:
 
 ---- operations::tests::changed_recovery_object_is_never_restored stdout ----
 
-thread 'operations::tests::changed_recovery_object_is_never_restored' (556) panicked at src/operations/tests.rs:259:46:
+thread 'operations::tests::changed_recovery_object_is_never_restored' (288) panicked at src/operations/tests.rs:282:46:
 called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 ---- operations::tests::destination_link_substituted_after_approval_is_rejected stdout ----
 
-thread 'operations::tests::destination_link_substituted_after_approval_is_rejected' (560) panicked at src/operations/tests.rs:248:41:
+thread 'operations::tests::destination_link_substituted_after_approval_is_rejected' (300) panicked at src/operations/tests.rs:271:41:
 called `Result::unwrap()` on an `Err` value: Os { code: 50, kind: Uncategorized, message: "Request not supported." }
-
----- operations::tests::reversible_move_skips_restore_conflict_and_can_retry stdout ----
-
-thread 'operations::tests::reversible_move_skips_restore_conflict_and_can_retry' (576) panicked at src/operations/tests.rs:123:43:
-called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
 
 ---- operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact stdout ----
 
-thread 'operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact' (588) panicked at src/operations/tests.rs:178:46:
+thread 'operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact' (356) panicked at src/operations/tests.rs:201:46:
 called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
 
 ---- tests::directory_link_in_source_or_destination_is_rejected stdout ----
 
-thread 'tests::directory_link_in_source_or_destination_is_rejected' (600) panicked at src/tests.rs:204:36:
+thread 'tests::directory_link_in_source_or_destination_is_rejected' (344) panicked at src/tests.rs:204:36:
 called `Result::unwrap()` on an `Err` value: Os { code: 50, kind: Uncategorized, message: "Request not supported." }
 
 
 failures:
     operations::tests::changed_recovery_object_is_never_restored
     operations::tests::destination_link_substituted_after_approval_is_rejected
-    operations::tests::reversible_move_skips_restore_conflict_and_can_retry
     operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact
     tests::directory_link_in_source_or_destination_is_rejected
 
-test result: FAILED. 16 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+test result: FAILED. 18 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
 
 Suite exited 101
-   Compiling diskshelf v0.1.0-preview (./src-tauri)
-    Finished `release` profile [optimized] target(s) in 32.28s
-  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/6ee77bd9e3a29dbd/out/diskshelf-6ee77bd9e3a29dbd.exe)
-  Executable unittests src/main.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/69e661a2ad58adef/out/DiskShelf-69e661a2ad58adef.exe)
-  Executable tests/service.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/b6f5074593843018/out/service-b6f5074593843018.exe)
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/6ee77bd9e3a29dbd/out/diskshelf-6ee77bd9e3a29dbd.exe
+   Compiling diskshelf v1.0.2 (/workspace/DiskShelf/src-tauri)
+    Finished `release` profile [optimized] target(s) in 1m 03s
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/73d7335f192fbf95/out/diskshelf-73d7335f192fbf95.exe)
+  Executable unittests src/main.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/d8363af077c75c87/out/DiskShelf-d8363af077c75c87.exe)
+  Executable tests/service.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/4bb2bf26a8004589/out/service-4bb2bf26a8004589.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/73d7335f192fbf95/out/diskshelf-73d7335f192fbf95.exe
 
-running 1 test
+running 4 tests
 test report::tests::spreadsheet_formulas_and_quotes_are_escaped ... ok
+test weather::tests::five_observed_days_only_and_no_drive_letter_leakage ... ok
+test weather::tests::intraday_drop_triggers_and_recovery_clears_alert ... ok
+test weather::tests::thresholds_and_non_depleting_storage ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/69e661a2ad58adef/out/DiskShelf-69e661a2ad58adef.exe
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/d8363af077c75c87/out/DiskShelf-d8363af077c75c87.exe
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/b6f5074593843018/out/service-b6f5074593843018.exe
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/4bb2bf26a8004589/out/service-4bb2bf26a8004589.exe
 
-running 6 tests
+running 13 tests
+test cancelled_batch_and_invalid_template_never_modify_files ... ok
+test duplicates_recheck_retained_copy_and_empty_directory ... ok
 test empty_folder_filter_checks_protection_and_current_contents ... ok
+test explicit_moves_reject_protected_paths_links_and_changed_files ... ok
 test explicit_preview_does_not_trust_webview_paths_or_unregistered_targets ... ok
+test migration_verifies_bytes_and_undo_keeps_copy ... FAILED
 test pause_cancel_preserves_last_committed_snapshot ... ok
+test quarantine_restore_restart_conflict_and_explicit_purge ... ok
+test rename_rules_batch_conflicts_and_protection ... ok
 test reports_do_not_overwrite_or_leave_partial_files ... ok
+test scheduler_is_persistent_and_rejects_unsafe_auto_roots ... ok
 test settings_data_is_local_persistent_and_cannot_authorize_roots ... ok
 test task_history_scan_exclusions_rechecks_and_duplicate_invalidation ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+failures:
+
+---- migration_verifies_bytes_and_undo_keeps_copy stdout ----
+
+thread 'migration_verifies_bytes_and_undo_keeps_copy' (220) panicked at tests/service.rs:448:5:
+assertion `left == right` failed: ["C:\\suite\\.tmp8pZwVD\\sample\\source.txt · Invalid function. (os error 1)"]
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    migration_verifies_bytes_and_undo_keeps_copy
+
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+
+Suite exited 101
