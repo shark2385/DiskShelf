@@ -14,11 +14,23 @@
   <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>Offline</kbd> &nbsp; <kbd>MIT</kbd>
 </p>
 
-![Actual directory scan in Chromium with the Rust service](assets/screenshots/scan-preview.png)
-
-Captured on Linux using a temporary test directory. Windows desktop validation is pending.
-
 **A Smarter Way to Manage Your Disk.** DiskShelf helps you trace a full drive back to individual files, verify identical copies, and see where a folder of mixed downloads could go. It runs locally without an account, ads or telemetry.
+
+## Screenshots
+
+DiskShelf scanning sample files in a temporary directory. Captured with the Rust scan engine on Linux; Windows desktop validation is pending.
+
+### Disk overview
+
+![Disk overview](assets/screenshots/scan-preview.png)
+
+### Large files
+
+![Large files](assets/screenshots/large-files.png)
+
+### Duplicate files
+
+![Duplicate files](assets/screenshots/duplicate-files.png)
 
 > **Windows x64** · Download Setup.exe above, double-click it, and open DiskShelf from the Start menu. Scans are read-only; cleanup, organization, migration and recovery do not change your files. See [known limitations](release-kit/KNOWN_ISSUES.md).
 

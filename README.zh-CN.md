@@ -14,11 +14,23 @@
   <kbd>v0.1.0</kbd> &nbsp; <kbd>Windows x64</kbd> &nbsp; <kbd>离线使用</kbd> &nbsp; <kbd>MIT</kbd>
 </p>
 
-![临时目录实际扫描 · Chromium 与 Rust 服务](assets/screenshots/scan-preview-zh.png)
-
-上图来自 Linux 测试目录的真实扫描。Windows 原生窗口仍待验证。
-
 **哪些文件占满了磁盘？** DiskShelf 让你从一块磁盘逐层找到具体文件，确认哪些副本内容完全相同，还能查看下载目录的整理方案。分析在本机完成，无需注册，无广告、无遥测。
+
+## 界面截图
+
+使用 DiskShelf 扫描临时目录里的样例文件。截图来自 Linux 测试环境，Windows 桌面版仍待实机验证。
+
+### 磁盘概览
+
+![磁盘概览](assets/screenshots/scan-preview-zh.png)
+
+### 大文件列表
+
+![大文件列表](assets/screenshots/large-files-zh.png)
+
+### 重复文件结果
+
+![重复文件结果](assets/screenshots/duplicate-files-zh.png)
 
 > **Windows x64**　扫描只读，当前版本不会整理、清理、迁移或恢复文件。Windows 实机验证尚未完成。详见[安装说明](INSTALL.zh-CN.md)和[已知问题](release-kit/KNOWN_ISSUES.md)。
 
