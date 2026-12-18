@@ -371,3 +371,24 @@ mod os {
         Ok(result)
     }
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_plain_file_by_its_verified_handle() {
+        let fixture = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let path = fixture.path().join("样本.txt");
+        std::fs::write(&path, b"fixture").unwrap();
+        let (_, physical) = open(&path).unwrap_or_else(|error| {
+            panic!(
+                "could not open checkout fixture {} (resolved: {:?}): {error}",
+                path.display(),
+                path.canonicalize()
+            )
+        });
+        assert_eq!(physical.len, 7);
+        assert_eq!(physical.links, 1);
+    }
+}

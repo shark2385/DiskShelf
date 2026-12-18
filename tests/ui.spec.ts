@@ -126,10 +126,16 @@ test('pause and resume during a rescan, then cancel without losing the index', a
   await control.click()
   await expect(p.locator('footer')).toContainText('Paused')
   await control.click()
-  await expect(p.locator('footer')).toContainText('Scanning')
+  await expect(p.locator('footer')).toContainText('Ready')
+  await expect(p.locator('.spark polyline')).toHaveCount(1)
+
+  // Cancel a paused scan so completion cannot race the cancel action.
+  await p.getByRole('button', { name: 'Rescan' }).click()
+  await control.click()
+  await expect(p.locator('footer')).toContainText('Paused')
   await p.getByLabel('Cancel', { exact: true }).click()
   await expect(p.getByRole('status')).toContainText('Cancelled')
   await expect(p.locator('footer')).toContainText('Ready')
   await expect(p.locator('.tile').first()).toBeVisible()
-  await expect(p.locator('.spark polyline')).toHaveCount(0)
+  await expect(p.locator('.spark polyline')).toHaveCount(1)
 })

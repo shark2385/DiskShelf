@@ -13,7 +13,9 @@ struct Tree {
 }
 impl Tree {
     fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
+        // Match the service tests: scan a plain checkout fixture instead of
+        // relying on the runner's TEMP spelling or filesystem redirection.
+        let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
         let root = dir.path().join("files");
         fs::create_dir(&root).unwrap();
         let db = dir.path().join("index.db");
