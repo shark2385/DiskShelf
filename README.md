@@ -49,7 +49,7 @@ Each tile represents indexed logical bytes. Select a folder to drill down or cho
 
 Choose **Safe cleanup → Scan temporary files**. The `temp_expired` rule considers only regular `.tmp` files directly inside the current user's local Temp folder, last modified at least seven days ago. It excludes subfolders, protected files and links. Expand a row to inspect why it qualifies. Deselect an item, exclude its folder or protect a path for future plans.
 
-The selected size is an estimate. Reviewing the cleanup list does not free disk space. Recycling or quarantining on the same drive can also leave space occupied. This desktop build cannot delete, move, quarantine, overwrite or restore scanned files. The recovery view explains these limits. Keep an independent backup.
+The selected size is an estimate. Reviewing the cleanup list does not free disk space. Recycling or quarantining on the same drive can also leave space occupied. The recovery view explains these limits. Keep an independent backup.
 
 ## Installation and compatibility
 
