@@ -7,13 +7,13 @@ Use these values after the owner authorizes repository setup. The address is the
 | Repository | `shark2385/DiskShelf` |
 | Address | `https://github.com/shark2385/DiskShelf` |
 | Repository name | DiskShelf |
-| Description | A modern, open-source disk analyzer, smart file organizer, and safe disk cleanup tool for Windows. |
+| Description | Local Windows disk analysis, space maps, exact duplicate checks and read-only cleanup previews. |
 | Tagline | Make Space. Stay Organized. |
 | Subtitle | A Smarter Way to Manage Your Disk. |
 | Default branch | `main` |
 | License | MIT |
-| Release tag | `v0.1.0` |
-| Release title | DiskShelf v0.1.0 — Make Space. Stay Organized. |
+| Release tag | `v0.1.0-preview` |
+| Release title | DiskShelf v0.1.0-preview — Make Space. Stay Organized. |
 | Social preview | [1280 × 640 PNG](../assets/showcase/social.png) |
 | Default README | [English](../README.md) · [简体中文](../README.zh-CN.md) |
 

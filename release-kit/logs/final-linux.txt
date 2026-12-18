@@ -1,0 +1,108 @@
+Testing engine/Cargo.toml
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (src-tauri/target/debug/build/ds_engine/422050c45c30c9d3/out/ds_engine-422050c45c30c9d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/index.rs (src-tauri/target/debug/build/ds_engine/b9e7ef2c21e95597/out/index-b9e7ef2c21e95597)
+
+running 14 tests
+test cached_hierarchy_exact_lookup_and_history ... ok
+test bounded_directory_queue_has_no_starvation ... ok
+test enumerates_available_capacity ... ok
+test excludes_private_files_does_not_confuse_skipped_with_empty ... ok
+test extension_filter_is_exact_and_case_insensitive ... ok
+test control_cancellation_never_publishes_a_partial_snapshot ... ok
+test hard_links_are_one_object_and_not_reclaimable ... ok
+test map_total_is_independent_of_pagination_and_nesting ... ok
+test literal_search_pagination_and_export_visitor ... ok
+test roots_are_isolated_and_scanner_skips_its_database ... ok
+test sparse_files_and_symlink_cycles ... ok
+test unicode_long_paths_large_files_and_read_only_integrity ... ok
+test unreadable_directory_gets_skipped ... ok
+test rejects_sample_collisions_and_replaced_paths ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+   Doc-tests ds_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized] target(s) in 0.05s
+Testing safety/Cargo.toml
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+     Running unittests src/lib.rs (src-tauri/target/debug/build/ds_safety/3f069be88fceccac/out/ds_safety-3f069be88fceccac)
+
+running 21 tests
+test operations::tests::changed_identity_or_same_length_edit_aborts ... ok
+test operations::tests::cancellation_between_blocks_does_not_publish_partial_data ... ok
+test operations::tests::cleanup_cannot_process_personal_documents ... ok
+test operations::tests::copy_rechecks_sha_before_publish_and_preserves_source_on_failure ... ok
+test operations::tests::destination_link_substituted_after_approval_is_rejected ... ok
+test operations::tests::failed_journal_or_capacity_check_stops_changes ... ok
+test operations::tests::changed_recovery_object_is_never_restored ... ok
+test operations::tests::new_target_and_new_hard_link_never_overwritten ... ok
+test operations::tests::no_approval_cancel_or_new_protection_preserves_source ... ok
+test operations::tests::reversible_move_skips_restore_conflict_and_can_retry ... ok
+test tests::all_buckets_and_unknown_group ... ok
+test tests::destination_and_internal_case_collisions_block_both ... ok
+test tests::directory_link_in_source_or_destination_is_rejected ... ok
+test operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact ... ok
+test tests::hard_links_are_excluded ... ok
+test tests::path_traversal_reserved_names_and_non_files ... ok
+test tests::only_old_tmp_directly_under_known_temp_is_low_risk ... ok
+test tests::preview_uses_signature_and_never_creates_directories ... ok
+test tests::rejects_read_only_without_attempting_to_change_it ... ok
+test tests::stale_tmp_with_personal_media_signature_is_excluded ... ok
+test tests::protects_system_app_and_user_paths_in_both_directions ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests ds_safety
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized] target(s) in 0.05s
+Testing src-tauri/Cargo.toml
+   Compiling diskshelf v0.1.0-preview (./src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 1.37s
+     Running unittests src/lib.rs (src-tauri/target/debug/build/diskshelf/d0b7ba51296d03c2/out/diskshelf-d0b7ba51296d03c2)
+
+running 1 test
+test report::tests::spreadsheet_formulas_and_quotes_are_escaped ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (src-tauri/target/debug/build/diskshelf/872e12ad1cf76f5a/out/DiskShelf-872e12ad1cf76f5a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/service.rs (src-tauri/target/debug/build/diskshelf/1355981e35c7ddf7/out/service-1355981e35c7ddf7)
+
+running 7 tests
+test explicit_preview_does_not_trust_webview_paths_or_unregistered_targets ... ok
+test empty_folder_filter_checks_protection_and_current_contents ... ok
+test reports_do_not_overwrite_or_leave_partial_files ... ok
+test settings_data_is_local_persistent_and_cannot_authorize_roots ... ok
+test pause_cancel_preserves_last_committed_snapshot ... ok
+test swapped_directory_links_are_refused ... ok
+test task_history_scan_exclusions_rechecks_and_duplicate_invalidation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests diskshelf
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling diskshelf v0.1.0-preview (./src-tauri)
+    Finished `dev` profile [unoptimized] target(s) in 0.51s

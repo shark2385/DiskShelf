@@ -1,31 +1,31 @@
-# DiskShelf v0.1.0 build record
+# DiskShelf v0.1.0-preview 构建记录
 
-Source handoff, 2026-12-17 UTC. The cloud host ran Debian 13 x86-64. No GitHub workflow ran on this host.
+基于 [main 的 5afe2ff](https://github.com/shark2385/DiskShelf/commit/5afe2ff864a1f9ccf7c8fdcf58363495b2675a79)。本次使用 Debian Linux x64、Rust 1.100.1、Node 24.22.3、Tauri CLI 2.13.1、MinGW-w64、NSIS 3.11 与 wixl 0.106 交叉构建。包未签名，没有发布到 GitHub。
 
-| Stage | Result | Evidence |
-| --- | --- | --- |
-| Frontend | Passed | TypeScript and Vite 7.3.8 produced HTML, local Inter font, JS and CSS. The release bundle did not contain the sample dataset |
-| Rust | Passed | Locked Linux tests, format and Clippy checks on engine, safety and desktop service. Windows GNU cross-target Clippy included all targets |
-| Tauri Windows x64 | Passed | Cross-linked a debug PE32+ x86-64 application with local web assets using Tauri CLI. Verified file type and adjacent WebView2Loader.dll. Executable excluded from the source archive |
-| Windows MSVC release | Not verified | No Windows runner used |
-| Native runtime and installer packages | Not verified | No installation, NSIS, WiX, portable ZIP, signing or SmartScreen acceptance run |
-| GitHub Actions | Not verified | Static actionlint checks of both workflow files passed. Workflow execution is delegated to dot |
-| Product images | Passed | Real React demo capture, 12 PNG screenshots, two cover assets, 159-frame GIF at 5 fps, 31.8 seconds. See [capture instructions](../docs/visual-assets.md) |
+| 交付文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| DiskShelf-0.1.0-preview-x64-Setup.exe | 5,590,836 | 5b886110b60f05c4ef575f5874c12b14bf35a32ea7a8515506416ce1fe6511c3 |
+| DiskShelf-0.1.0-preview-x64.msi | 5,243,392 | d0bdbdbe1de796da1a0ea4556dcf4d3c852fff651f3409cdc82c86996dc98f0d |
 
-## Commands and build constraints
+## 本批产物
 
-Node 24.22.3, npm 11.19.1, Rust 1.100.1, Tauri 2, Windows GNU Rust standard library, MinGW-w64 binutils and GCC 14 POSIX linker. The bundled SQLite C source was compiled for Windows with Zig CC. The initial linker lacked Windows import libraries. Supplying the MinGW-w64 x64 sysroot and linker resolved the failure.
+先构建生产版 Vite 资源和 Tauri 2 x64 GUI，再用 [交叉打包脚本](../packaging/cross-package.sh) 生成 [NSIS](../packaging/setup.nsi) 和 [MSI](../packaging/preview.wxs)。以下命令需配置 Windows GNU 目标、交叉 C 编译器、链接器、NSIS 和 wixl。构建机使用 Zig cc 编译内置 SQLite。应从[微软官方入口](https://go.microsoft.com/fwlink/?linkid=2124703)取得并验证引导程序，实际版本可随时间变化。
 
-```sh
+~~~bash
 npm ci
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run test:e2e
-npm run tauri -- build --debug --no-bundle --target x86_64-pc-windows-gnu -- --locked
-```
+rustup target add x86_64-pc-windows-gnu
+npm run tauri -- build --no-bundle --target x86_64-pc-windows-gnu -- --locked
+bash packaging/cross-package.sh /path/to/MicrosoftEdgeWebview2Setup.exe release-files
+~~~
 
-The cloud build used CARGO_PROFILE_DEV_DEBUG=0, CARGO_BUILD_JOBS=2 and CARGO_INCREMENTAL=0. The cross build is compile and link evidence only. End users should wait for validated Windows installation packages. Do not redistribute a local debug binary. The official build uses x86_64-pc-windows-msvc and the [Windows workflow](../.github/workflows/release.yml). WebView2 must be available before launch. The installers are configured to skip runtime downloads. No paid signing service is used.
+两个包均含同一份 DiskShelf.exe、WebView2Loader.dll 和许可文件。通过 7-Zip 与 msiextract 解包，逐字节比较两个二进制与编译原件。NSIS 中的引导程序与下载原件相同。检查 MSI 的 x64 标志、快捷方式、启动条件和安装顺序。交叉包在当前用户目录注册卸载项。MSI 在缺少 WebView2 时提示安装依赖，NSIS 正常路径可调用微软引导程序。
 
-The [release checklist](RELEASE_CHECKLIST.md) and [handoff](DOT_HANDOFF.md) distinguish the source ZIP checksum from future installer checksums. The ZIP is created and read back with `python scripts/source_zip.py`, using a source allowlist, fresh extraction, byte comparison, CRC, required-file checks and relative-link validation.
+[生产编译日志](logs/last-build.txt) · [打包日志](logs/last-bundle.txt) · [导入表与散列](logs/inputs.txt) · [安装与卸载记录](logs/last-install.txt) · [微软引导程序校验](logs/final-webview2.txt)
+
+## GitHub Windows 构建
+
+远端 [上次 CI](https://github.com/shark2385/DiskShelf/actions/runs/50200463749) 的 Windows 步骤失败。当前凭据无法读取其详细作业日志或向仓库推送，不能断定该次失败的唯一原因。本次没有云端 Windows 构建成功记录。
+
+[工作流](../.github/workflows/release.yml) 先调用 CI，随后在 windows-2022 上使用 Tauri 官方模板和 x86_64-pc-windows-msvc 构建两种格式。已设 embedBootstrapper，WiX 采用数字版本，应用保留预发布后缀。Windows 上分别静默安装，定位开始菜单目标，等待加载界面、访问设置、枚举卷及取回任务状态后的 ui_ready 回调，再卸载。仅显式 --smoke-test 参数会在回调时返回测试专用退出码 17。缺少运行时返回 2。工作流验证通过才上传安装包和 SHA-256。诊断文件独立上传。Runner 重新编译的哈希会变化。
+
+[工作流静态检查](logs/check-workflows.txt) · [Dot 导入方法](DOT_HANDOFF.md) · [测试记录](TEST_REPORT.md)

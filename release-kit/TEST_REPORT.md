@@ -1,55 +1,35 @@
-# DiskShelf v0.1.0 verification record
+# v0.1.0-preview 测试报告
 
-Run date in the build environment: 2026-12-17 UTC. Debian 13 x86-64, Linux 6.18.64, 2 CPU quota, 8 GiB memory limit. Rust 1.100.1, Node 24.22.3, system Chromium 156.0.8078.79. No Windows desktop was available. Counts below are individual automated cases in the final successful suites.
+## 已执行
 
-| Suite | Status | Evidence |
+| 环境 | 检查 | 结果 |
 | --- | --- | --- |
-| Rust engine | Passed | 12 integration tests |
-| Rust safety | Passed | 21 tests with the isolated experimental feature |
-| Rust service | Passed | 1 report unit test and 7 integration tests |
-| Vitest | Passed | 8 unit tests, including mock IPC |
-| Playwright | Passed | 7 scenarios in Chromium, labeled demo adapter |
-| Format, lint and type checks | Passed | rustfmt, Clippy with warnings denied for Linux and Windows GNU targets, TypeScript, ESLint |
+| Linux x64 | Rust fmt、Clippy，三个 crate，锁定依赖 | [43 项通过](logs/final-linux.txt)。引擎 14、隔离安全模块 21、桌面库及服务 8 |
+| Linux x64 | TypeScript、ESLint、Vitest、生产构建 | [8 项单元测试通过](logs/final-web.txt)，[构建通过](logs/last-build.txt) |
+| Chromium + Rust | Playwright，经进程管道调用真实 Service 及临时目录 | [8 项通过](logs/last-e2e.txt)。覆盖 14 个页面、890 × 620、两种语言、设置持久化、分页、树图、查重、暂停、继续、取消和历史更新 |
+| Windows GNU x64 交叉目标 | release Clippy、测试程序编译、Tauri 程序编译 | [Clippy 通过](logs/final-lint.txt)，已生成 PE32+ 程序 |
+| Wine 10 x64 | 执行 Windows 测试二进制 | [36 项通过，6 项失败](logs/final-wine.txt)。引擎 13/14、安全模块 16/21、服务及桌面库 7/7 |
+| Wine 10 x64 | 交叉包安装、校验、卸载 | [两种格式的离线部署检查通过](logs/last-install.txt)。未装 WebView2，正常打开主窗口未验证 |
+| 静态检查 | 两份工作流及脚本 | [actionlint 未报错](logs/check-workflows.txt)，PowerShell 7.4.19 解析了脚本和 Windows 步骤。未在 Windows 上执行 |
 
-## Acceptance matrix
+Chromium 使用 [测试桥](../src-tauri/examples/qa_bridge.rs) 在专用临时目录内创建真实的稀疏文件、中文路径、同内容文件、CSV 和空目录。选择目录由测试桥提供，界面直接使用 Rust 扫描结果。没有向应用注入容量、统计或查重结果。测试桥不随程序分发。此路径无法验证原生窗口、文件选择器、Windows 设置、资源管理器和系统 WebView2。
 
-| Capability | Status | Boundary of the evidence |
-| --- | --- | --- |
-| Volume enumeration | Passed | Linux volume test only |
-| Recursive directory scan and totals | Passed | Nested trees, saturated bounded queue, separate roots, rescan and incremental row reuse |
-| Logical and allocated sizes | Passed | Linux ordinary and sparse files |
-| SQLite persistence and snapshots | Passed | Latest complete index, history, exclusions, settings, journal |
-| File classification | Passed | Signatures, classification buckets, extension and date cases |
-| Search, filters and large file discovery | Passed | Literal path search, exact case-insensitive extension, threshold, pagination and size ordering |
-| Treemap, tree and details | Passed | Proportional area, zero bytes, remainder, navigation and inspector |
-| Duplicate detection and SHA-256 | Passed | Equal content, sampling collisions, changed paths, group and keep-selection display |
-| Hard links and symbolic links | Passed | Linux identity deduplication, redirection and cycle handling |
-| Permission and path failures | Passed | Linux access denial, traversal, reserved names, changed paths and skipped entries |
-| Empty directories | Passed | Rechecked before display, protected, hidden and newly populated folders omitted |
-| Cleanup and organization previews | Passed | Old temporary files, signature exceptions, protected locations, collisions, pagination and selection |
-| Migration preview | Passed | UI destination choice and rejection of unregistered paths by the service |
-| Move, copy, quarantine and restore | Passed | Isolated Linux test adapter only. No production mutation command |
-| Failure recovery | Passed | Simulated capacity failure, cancellation, identity mismatch, conflict-safe retry and verified copy failure |
-| CSV / JSON | Passed | Export service tests, no overwrite, temporary file handling and spreadsheet formula escaping |
-| Task management | Passed | Pause, resume, cancellation and preservation of committed data |
-| Language, appearance, privacy and shortcuts | Passed | English and Chinese, persistent theme, masked paths, Ctrl+K, Ctrl+F, Ctrl+O, Ctrl+, and Ctrl+Shift+P |
-| Window-size layout | Passed | Browser viewport test of 14 main views at 890 × 620 CSS pixels. Screenshots at 1500 × 980 |
-| Frontend, Rust and Tauri builds | Passed | See [build details](BUILD_REPORT.md) for the exact cross target and profile |
-| NTFS volumes, junctions, compression, Windows ACLs and cloud placeholders | Not verified | Target-specific sources and tests compiled. Run the Windows workflow and dedicated filesystem cases |
-| Native window buttons, snapping, dragging, high DPI and transparency | Not verified | Requires an interactive Windows desktop |
-| WebView2, native picker, registry, Explorer and Settings integration | Not verified | No end-to-end Windows session |
-| Windows Recycle Bin, real cross-volume transfer, power interruption, removal and restore | Not verified | Experimental operations remain disabled. Only simulated and temporary-tree tests ran |
-| EXE / MSI installation, Windows 11 and Windows 10 22H2 runtime | Not verified | Windows release workflow and manual acceptance required |
-| Release signing and publication | Not verified | No certificate, no repository actions and no publication in this handoff |
+Linux 测试覆盖不可访问的目录、符号链接循环、硬链接、稀疏文件、长路径、重复样本碰撞、文件替换、空目录、取消回滚和报告禁止覆盖。新测试对比了中文文件的原始内容、修改时间、目录项数量以及 101 MB 文件长度。Windows 测试在 Wine 下还验证了隐藏属性、独占锁、混合分隔符查找和长路径。完整性测试只对测试数据负责。
 
-## Synthetic scan measurements
+## 大目录实测
 
-The [measurement example](../engine/examples/measure.rs) creates a new temporary tree of 64-byte files, 100 per directory, outside the scan timer. Two scan threads, debug build with debug symbols disabled, local cloud overlay filesystem, single run per size. Peak RSS is process-wide and includes setup. CPU time covers the scan. Utilization uses 100% for one core and may briefly exceed the nominal quota over short intervals.
+在 Linux tmpfs 中创建文件，每个 64 字节。两线程、调试构建。计时不含造文件，峰值为测试进程 RSS。结果不代表 Windows 磁盘速度或整个图形程序的内存。
 
-| Files | Folders | Logical bytes | Wall seconds | CPU seconds | CPU | Peak RSS KiB |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 10 | 64,000 | 0.0272 | 0.0288 | 106.0% | 27,188 |
-| 10,000 | 100 | 640,000 | 0.1526 | 0.3124 | 204.7% | 27,296 |
-| 100,000 | 1,000 | 6,400,000 | 2.2874 | 4.1833 | 182.9% | 27,304 |
+| 文件 | 目录 | 用时 | 峰值 KiB |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 10 | 0.0379 s | 4,388 |
+| 10,000 | 100 | 0.4659 s | 9,560 |
+| 100,000 | 1,000 | 3.4935 s | 23,792 |
 
-These measurements do not predict Windows or million-file performance. There was no cleanup of user or system files. Reproduce using the commands in [CONTRIBUTING](../CONTRIBUTING.md) and `cargo run --locked --manifest-path engine/Cargo.toml --example measure -- 100000`. Record new measurements separately.
+[原始记录](logs/measure-final.txt)中检查了文件数、字节数和零跳过。可用 cargo run --locked --manifest-path engine/Cargo.toml --example measure -- 100000 复测。
+
+## 失败与未验证项
+
+- Wine 的 cmd /C mklink /J 创建目录联接失败，未执行后续联接遍历断言。两个符号链接测试在准备阶段返回错误 50。三个只在实验特性中使用的恢复或移动测试返回错误 1。保留了全部失败日志和 Windows 测试断言。桌面依赖没有启用这些写操作。
+- 在没有 WebView2 的 Wine 中，普通 MSI 被 LaunchConditions 拦截。为单独验证安装器，NSIS 使用 /S /STAGEOFFLINE，缺依赖时退出码为 2。MSI 使用 /qn STAGEOFFLINE=1。分别核对程序、DLL、快捷方式、卸载注册和卸载后状态。测试时启动程序走缺依赖分支，得到退出码 2。未伪造已安装运行时，未验证 WebView2 下载、正常桌面启动和联网安装。
+- 需要实测 Windows 11 及 10 22H2、中文用户配置目录、多屏 DPI、NTFS 原生权限与联接、云占位符、可移动盘、磁盘满、SmartScreen、安装升级和完整卸载。详见 [验收清单](RELEASE_CHECKLIST.md)。

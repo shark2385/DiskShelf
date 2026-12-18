@@ -1,6 +1,6 @@
 [package]
 name = "diskshelf"
-version = "0.1.0"
+version = "0.1.0-preview"
 description = "Offline Windows storage analysis and safe file planning"
 authors = ["DiskShelf contributors"]
 edition = "2021"
@@ -31,6 +31,7 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32
 tauri-build = { version = "2", features = [] }
 
 [profile.release]
-lto = "thin"
-codegen-units = 1
+opt-level = "s"
+lto = false
+codegen-units = 16
 strip = true

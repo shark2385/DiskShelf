@@ -1,6 +1,13 @@
 # Changelog
 
-## v0.1.0 · Unreleased source preview
+## v0.1.0-preview · Windows x64
+
+- Built unsigned per-user NSIS Setup and MSI packages with an icon, Start menu shortcut, WebView2 dependency handling and uninstall entries. Added release logs, installation instructions and separate Windows validation steps.
+- Fixed mixed Windows path separators, long handle names, oversized initial windows, stale progress updates, filtered map totals and large-folder pagination. Added drive refresh, visible preview labels and recalculation when changing the retained duplicate.
+- Removed the simulated filesystem adapter and its capture command. Browser tests now scan actual temporary files with Rust. Added coverage for hidden, exclusively locked, long Unicode and large files, scan integrity and cancellation.
+- Added independent Windows jobs, prerelease version checks and installed WebView startup checks. See [test results](release-kit/TEST_REPORT.md) for compatibility limits.
+
+## Earlier source snapshot
 
 ### Analysis
 

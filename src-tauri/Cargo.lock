@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "diskshelf"
-version = "0.1.0"
+version = "0.1.0-preview"
 dependencies = [
  "ds_engine",
  "ds_safety",

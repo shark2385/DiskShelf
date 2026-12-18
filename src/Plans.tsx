@@ -177,7 +177,7 @@ function PreviewNote({ ui }: Props) {
 }
 
 function Reveal({ ui, path }: Props & { path: string }) {
-  if (ui.settings.privacy || ui.demo) return null
+  if (ui.settings.privacy) return null
   const text = ui.t('Show in File Explorer', '在资源管理器中显示')
   return (
     <button
@@ -784,10 +784,17 @@ function Duplicates({ ui }: Props) {
   }, [root, snapshot?.at, running, revision])
   const sorted = useMemo(
     () =>
-      [...(groups || [])].sort((a, b) =>
-        sort === 'copies' ? b.items.length - a.items.length : b.savings - a.savings,
-      ),
-    [groups, sort],
+      (groups || [])
+        .map((g) => {
+          const keep = g.items.find((e) => e.path === retained[g.hash])
+          if (!keep) return g
+          return {
+            ...g,
+            savings: g.items.reduce((sum, e) => sum + (e === keep ? 0 : (e.allocated ?? 0)), 0),
+          }
+        })
+        .sort((a, b) => (sort === 'copies' ? b.items.length - a.items.length : b.savings - a.savings)),
+    [groups, sort, retained],
   )
   const { copies, savings } = useMemo(
     () =>

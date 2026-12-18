@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import i18next from 'i18next'
 import {
   api,
-  demo,
   type Settings,
   type Snapshot,
   type Status,
@@ -86,6 +85,7 @@ export function useDesktop(): UI {
   const [revision, refresh] = useState(0)
   const [pending, setPending] = useState(false)
   const loading = useRef(false)
+  const generation = useRef(0)
   const t = (en: string, zh: string) => translate(settings.lang, en, zh)
   const fail = (error: unknown) =>
     notify(
@@ -112,6 +112,7 @@ export function useDesktop(): UI {
       setVolumes(v)
       changeRoot((v.find((d) => d.root === cfg.defaultRoot) || v[0])?.root || '')
       setStatus(await api.status())
+      if (!stale) requestAnimationFrame(() => void api.ui_ready().catch(fail))
     }
     init().catch((e) => notify(String(e)))
     return () => {
@@ -157,19 +158,23 @@ export function useDesktop(): UI {
   function update(next: Status) {
     setStatus(next)
     if (next.state === 'failed') fail(next.error)
+    if (next.state === 'cancelled')
+      notify(t('Cancelled. The previous scan is unchanged.', '已取消，保留上次扫描结果。'))
     if (!['running', 'paused', 'idle'].includes(next.state)) refresh((x) => x + 1)
   }
   useEffect(() => {
     if (!active) return
+    const ticket = generation.current
     let stale = false
     const timer = window.setTimeout(
       () =>
         api
           .status()
           .then((s) => {
-            if (!stale) update(s)
+            if (!stale && ticket === generation.current) update(s)
           })
           .catch((e) => {
+            if (stale || ticket !== generation.current) return
             fail(e)
             setStatus({ ...idle, state: 'failed' })
           }),
@@ -201,9 +206,12 @@ export function useDesktop(): UI {
   const control: UI['control'] = async (action) => {
     try {
       await api.control(action)
-      update(await api.status())
+      const ticket = ++generation.current
+      const next = await api.status()
+      if (ticket === generation.current) update(next)
     } catch (e) {
       fail(e)
+      setStatus((old) => ({ ...old }))
     }
   }
   const current = history[0]?.root === root ? history : []
@@ -225,7 +233,17 @@ export function useDesktop(): UI {
     notify,
     control,
     start,
-    demo,
+    refreshDrives: async () => {
+      try {
+        const next = await api.volumes()
+        setVolumes(next)
+        if (!root || (volumes.some((d) => d.root === root) && !next.some((d) => d.root === root)))
+          changeRoot(next[0]?.root || '')
+        notify(t('Drive list updated', '磁盘列表已刷新'))
+      } catch (e) {
+        fail(e)
+      }
+    },
     format: (bytes) => size(bytes, settings.unit === 'binary'),
     mask: (s) => (settings.privacy ? masked(s) : s),
     date: (unix) =>

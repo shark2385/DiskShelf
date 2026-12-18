@@ -68,6 +68,7 @@ export interface Query {
   extension?: string
 }
 export interface Page {
+  map_bytes: number
   bytes: number
   items: Entry[]
   total: number
@@ -149,7 +150,7 @@ export interface UI {
   logs: Log[]
   selection: string[]
   busy: boolean
-  demo: boolean
+  refreshDrives: () => Promise<void>
   t: (en: string, zh: string) => string
   format: (bytes: number) => string
   date: (unix: number) => string
@@ -162,6 +163,7 @@ export interface UI {
   notify: (message: string) => void
 }
 export interface Api {
+  ui_ready: () => Promise<void>
   volumes: () => Promise<Volume[]>
   choose_folder: () => Promise<string | null>
   temp_folder: () => Promise<string>
@@ -180,8 +182,8 @@ export interface Api {
   apps: () => Promise<AppInfo[]>
   open_apps: () => Promise<void>
 }
-export const demo = import.meta.env.MODE === 'demo'
-const native: Api = {
+export const api: Api = {
+  ui_ready: () => invoke('ui_ready'),
   volumes: () => invoke('volumes'),
   choose_folder: () => invoke('choose_folder'),
   temp_folder: () => invoke('temp_folder'),
@@ -200,4 +202,3 @@ const native: Api = {
   apps: () => invoke('apps'),
   open_apps: () => invoke('open_apps'),
 }
-export const api: Api = demo ? (await import('./demo')).fixture : native

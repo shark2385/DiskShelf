@@ -1,0 +1,8 @@
+Finished `dev` profile [unoptimized] target(s) in 0.33s
+Linux tmpfs in /dev/shm, real files, debug build
+files=1000 dirs=10 bytes=64000 threads=2 time=0.0379s
+process_peak_rss=4388 KiB scan_cpu=0.0243s utilization=64.2% (one full core=100%)
+files=10000 dirs=100 bytes=640000 threads=2 time=0.4659s
+process_peak_rss=9560 KiB scan_cpu=0.3055s utilization=65.6% (one full core=100%)
+files=100000 dirs=1000 bytes=6400000 threads=2 time=3.4935s
+process_peak_rss=23792 KiB scan_cpu=2.8432s utilization=81.4% (one full core=100%)

@@ -10,7 +10,7 @@ body:
     id: system
     attributes:
       label: Environment
-      description: DiskShelf tag or commit, Windows edition and build, architecture, filesystem and WebView2 version. Identify Web UI Preview if applicable.
+      description: DiskShelf tag or commit, Windows edition and build, architecture, filesystem and WebView2 version. Identify the installer format and source.
     validations:
       required: true
   - type: textarea

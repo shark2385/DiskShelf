@@ -2,11 +2,11 @@
 
 Priorities express intent. They carry no release date or performance promise.
 
-## v0.1.0 · Verify the source preview
+## v0.1.0-preview · Verify Windows packages
 
 The source includes manual drive and folder scans, treemap and file-type analysis, search, large and duplicate file discovery, organization and cleanup previews, protected paths, task history, persisted preferences and two interface languages. It also includes file migration previews, empty-folder search, history, installed-app estimates, scan report export and a command palette.
 
-- Complete Windows 11 x64 runtime and installer validation. Verify Windows 10 22H2 x64 separately. Check NTFS allocation, links, junctions, cloud placeholders, permissions, cancellation and desktop window behavior on the real platform.
+- Resolve the six Wine test failures on native systems, evaluate code signing and complete Windows 11 x64 runtime and installer validation. Verify Windows 10 22H2 x64 separately. Check NTFS allocation, links, junctions, cloud placeholders, permissions, cancellation and desktop window behavior on the real platform.
 - Measure large directories under realistic conditions and record file counts, elapsed time, CPU and memory with the test environment. Review slow searches and memory limits.
 - Review [actual tests](release-kit/TEST_REPORT.md), [builds](release-kit/BUILD_REPORT.md) and [security findings](release-kit/SECURITY_AUDIT.md) before making any support claims.
 

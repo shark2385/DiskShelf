@@ -2,7 +2,7 @@
 
 The MIT grant for DiskShelf covers its original code and artwork. The packages below retain their own terms. The lockfiles identify exact sources and checksums. The inventory includes tools and dependencies that may be omitted from an installer. Review the final Windows binary, bundled resources and any redistributed third-party components before release.
 
-Inter is distributed under the SIL Open Font License 1.1. Lucide includes Feather-derived material. Both licenses and the notices recovered from the installed packages are included in THIRD_PARTY_LICENSES.txt. SQLite is dedicated to the public domain. WebView2 is a separate Microsoft runtime and is not redistributed in this archive.
+Inter is distributed under the SIL Open Font License 1.1. Lucide includes Feather-derived material. Both licenses and the notices recovered from the installed packages are included in THIRD_PARTY_LICENSES.txt. SQLite is dedicated to the public domain. WebView2 Runtime is supplied by Microsoft. The cross-built Setup includes the Microsoft Evergreen bootstrapper. Both cross-built installers include the x64 WebView2Loader.dll from webview2-com-sys. Microsoft components remain subject to the [Microsoft distribution terms](https://developer.microsoft.com/microsoft-edge/webview2/). The source ZIP contains neither binary.
 
 ## Frontend runtime and peer dependencies
 

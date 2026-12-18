@@ -161,6 +161,68 @@ mod os {
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
             .open(p)
     }
+    // Some compatibility layers impose MAX_PATH inside GetFinalPathNameByHandleW.
+    // In that case still verify the volume and the complete handle-relative name.
+    fn verify_long_path(file: &File, path: &Path) -> io::Result<()> {
+        let original = path
+            .to_str()
+            .ok_or_else(|| io::Error::other("Invalid path"))?;
+        let expected = original
+            .strip_prefix(r"\\?\")
+            .unwrap_or(original)
+            .replace('/', r"\");
+        let bytes = expected.as_bytes();
+        if !matches!(bytes, [b'A'..=b'Z' | b'a'..=b'z', b':', b'\\', ..]) {
+            return Err(io::Error::other("Expected a local drive"));
+        }
+        let drive = [u16::from(bytes[0]), 58, 92, 0];
+        let mut serial = 0;
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // DWORD-aligned FILE_NAME_INFO with room for a 32K UTF-16 path.
+        let mut buffer = vec![0u32; 16385];
+        // SAFETY: the handle is borrowed, the drive string is terminated and
+        // the output buffer length is supplied in bytes to the filesystem API.
+        unsafe {
+            if GetVolumeInformationW(
+                drive.as_ptr(),
+                null_mut(),
+                0,
+                &mut serial,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                0,
+            ) == 0
+                || GetFileInformationByHandle(file.as_raw_handle(), &mut info) == 0
+                || GetFileInformationByHandleEx(
+                    file.as_raw_handle(),
+                    FileNameInfo,
+                    buffer.as_mut_ptr().cast(),
+                    (buffer.len() * 4) as u32,
+                ) == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        let len = buffer[0] as usize;
+        if serial != info.dwVolumeSerialNumber
+            || len > (buffer.len() - 1) * 4
+            || !len.is_multiple_of(2)
+        {
+            return Err(io::Error::other("Invalid volume or file name"));
+        }
+        let wide = buffer[1..]
+            .iter()
+            .flat_map(|&x| [x as u16, (x >> 16) as u16])
+            .take(len / 2)
+            .collect::<Vec<_>>();
+        let actual = String::from_utf16(&wide).map_err(|_| io::Error::other("Invalid Unicode"))?;
+        if expected[2..] != actual {
+            return Err(io::Error::other("Ancestor redirection"));
+        }
+        super::check_ancestors(path.parent().ok_or_else(|| io::Error::other("No parent"))?)
+    }
+
     // Check the actual handle before reading even the signature bytes. A
     // parent may have turned into a junction after its enumeration.
     pub fn verify_location(file: &File, path: &Path) -> io::Result<()> {
@@ -175,6 +237,12 @@ mod os {
                     VOLUME_NAME_DOS,
                 )
             } as usize;
+            if n == 0
+                && io::Error::last_os_error().raw_os_error()
+                    == Some(windows_sys::Win32::Foundation::ERROR_MORE_DATA as i32)
+            {
+                return verify_long_path(file, path);
+            }
             if n == 0 || n > 32768 {
                 return Err(io::Error::last_os_error());
             }

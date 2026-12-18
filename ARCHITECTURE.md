@@ -4,8 +4,7 @@ DiskShelf is a Windows x64 desktop program with a local Tauri 2 process boundary
 
 ```text
 React / TypeScript / Zustand / i18next
-       │ typed invoke calls                  Vite demo mode
-       │                                     └── isolated fixture adapter
+       │ typed invoke calls
 Tauri desktop adapter ── Windows picker / Explorer / app settings
        │
        ├── Service ─────────── settings.sqlite3
@@ -15,7 +14,7 @@ Tauri desktop adapter ── Windows picker / Explorer / app settings
 
 ## Process boundary
 
-- [The frontend contract](src/model.ts) describes the snake_case requests, progress, results and errors. The production adapter calls registered Tauri commands. Explicit demo mode selects a separate fixture adapter. Losing IPC never authorizes a simulated scan.
+- [The frontend contract](src/model.ts) describes the snake_case requests, progress, results and errors. The production adapter calls registered Tauri commands. The application has no simulated backend. Only Playwright connects to a separate test process that calls the real Rust service.
 - [The Windows adapter](src-tauri/src/desktop/mod.rs) owns native dialogs and registered commands. The local main window has a narrow set of window-control capabilities and a restrictive content security policy. There is no general-purpose process or file API exposed to the page.
 - [The service](src-tauri/src/lib.rs) persists known volumes and picker-granted roots. Queries and plans must reference authorized roots. Explorer requests must also match the current index. Installed application metadata comes from Windows uninstall records. The fixed Windows Apps settings page is the uninstall entry point. Estimated installation sizes can be absent or inaccurate.
 - The frontend uses Vite, Tailwind CSS, Lucide and a treemap layout from D3. The app requests bounded pages rather than transferring the full scan tree. Human-readable file sizes are presentation values. IPC sizes are bytes and times are Unix seconds.

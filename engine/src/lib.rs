@@ -38,7 +38,7 @@ model!(Bucket {
 });
 model!(Snapshot {root:String,at:u64,bytes:u64,allocated:Option<u64>,files:u64,dirs:u64,skipped:u64,types:Vec<Bucket>});
 model!(Query {root:String,parent:Option<String>,search:String,kind:String,min:u64,max:Option<u64>,sort:String,desc:bool,offset:u64,limit:u64,before:Option<u64>,after:Option<u64>,prefix:Option<String>,extension:Option<String>});
-model!(Page {items:Vec<Entry>,total:u64,bytes:u64});
+model!(Page {items:Vec<Entry>,total:u64,bytes:u64,map_bytes:u64});
 model!(Duplicate {hash:String,items:Vec<Entry>,savings:u64});
 model!(Progress {
     files: u64,

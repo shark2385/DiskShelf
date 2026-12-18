@@ -21,7 +21,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 
 Run the safety tests only on an isolated development machine with a disposable temp directory. Keep experimental features out of the desktop dependency graph. Each Rust crate owns a lockfile. Check each with `cargo fmt --manifest-path <crate>/Cargo.toml --all -- --check` and `cargo clippy --locked --manifest-path <crate>/Cargo.toml --all-targets -- -D warnings`. Also check safety with `--all-features` before the final `--`.
 
-Run `npm run dev:demo` to work with labeled fixtures in a browser. Use `npm run tauri -- dev` on Windows to exercise real IPC. Do not test on someone else's documents or clean a machine's real temporary files.
+Playwright uses a test-only Rust process connected over standard input and output. Its isolated temporary directory is the only allowed scan root. Use `npm run tauri -- dev` on Windows to exercise real IPC. Do not test on someone else's documents or clean a machine's real temporary files.
 
 ## Pull requests
 

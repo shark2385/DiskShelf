@@ -12,7 +12,7 @@ permissions:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,10 +28,17 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - name: Chromium and real filesystem service
+        run: npm run test:e2e
 
   windows:
-    name: Windows x64 native checks
+    name: Windows x64 · ${{ matrix.crate }}
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [engine, safety, src-tauri]
     runs-on: windows-2022
     timeout-minutes: 55
     env:
@@ -49,21 +56,22 @@ jobs:
       - run: npm run build
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: rustup default stable
-      - name: Check formatting, run Clippy and test each crate
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path ${{ matrix.crate }}/Cargo.toml --all -- --check
+      - name: Clippy on Windows MSVC
+        run: cargo clippy --locked --manifest-path ${{ matrix.crate }}/Cargo.toml --all-targets ${{ matrix.crate == 'safety' && '--all-features' || '' }} -- -D warnings
+      - name: Run native tests with individual names
         shell: pwsh
         run: |
-          foreach ($crate in 'engine', 'safety', 'src-tauri') {
-            $manifest = "$crate/Cargo.toml"
-            $features = @()
-            # Exercise the isolated write tests only in the safety crate.
-            if ($crate -eq 'safety') { $features = @('--all-features') }
-            cargo fmt --manifest-path $manifest --all -- --check
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            cargo clippy --manifest-path $manifest --locked --all-targets @features -- -D warnings
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            cargo test --manifest-path $manifest --locked @features
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
+          cargo test --locked --manifest-path ${{ matrix.crate }}/Cargo.toml ${{ matrix.crate == 'safety' && '--all-features' || '' }} -- --test-threads=1 2>&1 | Tee-Object -FilePath native-tests.txt
+          exit $LASTEXITCODE
+      - name: Preserve native test output
+        if: always() && hashFiles('native-tests.txt') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: checks-${{ matrix.crate }}-${{ github.run_attempt }}
+          path: native-tests.txt
+          retention-days: 14
 
   dependencies:
     runs-on: ubuntu-latest

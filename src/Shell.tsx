@@ -60,14 +60,14 @@ export async function scanFolder(ui: UI) {
     const folder = await api.choose_folder()
     if (folder) {
       await ui.start('scan', folder)
-      ui.go('analyzer')
+      if (useNav.getState().root === folder) ui.go('overview')
     }
   } catch (e) {
     ui.notify(ui.settings.privacy ? ui.t('Folder unavailable', '目录不可用') : String(e))
   }
 }
 function Controls({ ui }: { ui: UI }) {
-  const { t, demo } = ui
+  const { t } = ui
   const actions: [LucideIcon, string, () => Promise<void>][] = [
     [X, t('Close', '关闭'), () => getCurrentWindow().close()],
     [Minus, t('Minimize', '最小化'), () => getCurrentWindow().minimize()],
@@ -80,7 +80,6 @@ function Controls({ ui }: { ui: UI }) {
           key={label}
           title={label}
           aria-label={label}
-          disabled={demo}
           onClick={() => fn().catch((e) => ui.notify(String(e)))}
         >
           <Icon size={9} />
@@ -214,6 +213,9 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
       >
         <Icon />
         <span>{t(en, cn)}</span>
+        {['organizer', 'cleanup', 'migration', 'recovery'].includes(key) && (
+          <small className="preview-tag">{t('Preview', '预览')}</small>
+        )}
         {key === 'tasks' && busy && <span className="dot" />}
       </button>
     ))
@@ -234,6 +236,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           {volumes.map((v) => (
             <button
               key={v.root}
+              disabled={busy}
               className={'drive ' + (root === v.root ? 'current' : '')}
               title={ui.mask(v.label) + ' ' + v.root}
               onClick={() => {
@@ -305,8 +308,12 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           <>
             <RefreshCw className="spin" />
             <button onClick={() => go('tasks')}>
-              {status.task === 'duplicates' ? t('Verifying', '正在校验') : t('Scanning', '正在扫描')} ·{' '}
-              {status.progress.files.toLocaleString()} {t('files', '个文件')} ·{' '}
+              {status.state === 'paused'
+                ? t('Paused', '已暂停')
+                : status.task === 'duplicates'
+                  ? t('Verifying', '正在校验')
+                  : t('Scanning', '正在扫描')}{' '}
+              · {status.progress.files.toLocaleString()} {t('files', '个文件')} ·{' '}
               {format(status.progress.bytes)}
             </button>
             <button
@@ -329,7 +336,6 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           </>
         )}
         <div className="spacer" />
-        {ui.demo && <strong>Web UI Preview · Demo Data</strong>}
         {ui.snapshot && (
           <>
             <Clock3 />
@@ -337,7 +343,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           </>
         )}
         <span className="divider" />
-        v0.1.0
+        v0.1.0-preview
       </footer>
       {message && (
         <button className="toast" role="status" onClick={() => useNav.setState({ message: '' })}>

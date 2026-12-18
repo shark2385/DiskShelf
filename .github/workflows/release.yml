@@ -1,4 +1,4 @@
-name: Windows release artifacts
+name: Windows Release Artifacts
 on:
   workflow_dispatch:
   push:
@@ -26,7 +26,8 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable x.y.z version' }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-preview(\.\d+)?)?$') { throw 'Expected x.y.z or x.y.z-preview' }
+          if ((Get-Content src-tauri/Cargo.toml -Raw) -notmatch ('(?m)^version = "' + [regex]::Escape($version) + '"')) { throw 'Cargo/version mismatch' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag/version mismatch' }
           if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -cne $version) { throw 'Tauri/version mismatch' }
           if ((Get-Content release-kit/RELEASE_NOTES.md -Raw) -notlike "*v$version*") { throw 'Missing release notes' }
@@ -35,7 +36,11 @@ jobs:
       - run: rustup default stable
       - run: npm ci --no-audit
       - name: Build unsigned x64 NSIS and WiX installers
-        run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi -- --locked
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path build-logs
+          npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi -- --locked 2>&1 | Tee-Object -FilePath build-logs/tauri.log
+          exit $LASTEXITCODE
       - name: Collect installers, provenance and checksums
         shell: pwsh
         run: |
@@ -43,13 +48,14 @@ jobs:
           $out = New-Item -ItemType Directory -Path release-files
           foreach ($pattern in 'nsis/*.exe', 'msi/*.msi') {
             $files = @(Get-ChildItem -Path "$bundle/$pattern" -File)
-            if (!$files.Count) { throw "Missing $pattern" }
+            if ($files.Count -ne 1) { throw "Missing $pattern" }
             foreach ($file in $files) {
               if ($file.Length -eq 0) { throw "Empty $file" }
-              Copy-Item $file.FullName $out.FullName
+              $suffix = if ($file.Extension -eq '.exe') { '-Setup.exe' } else { '.msi' }
+              Copy-Item $file.FullName (Join-Path $out.FullName "DiskShelf-$env:VERSION-x64$suffix")
             }
           }
-          Copy-Item release-kit/RELEASE_NOTES.md,LICENSE,THIRD_PARTY_NOTICES.md,THIRD_PARTY_LICENSES.txt $out.FullName
+          Copy-Item release-kit/RELEASE_NOTES.md,INSTALL.zh-CN.md,LICENSE,THIRD_PARTY_NOTICES.md,THIRD_PARTY_LICENSES.txt $out.FullName
           @("DiskShelf v$env:VERSION (Windows x64, unsigned)", "Commit $env:GITHUB_SHA",
             "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
             Set-Content release-files/BUILD.txt -Encoding utf8NoBOM
@@ -58,7 +64,20 @@ jobs:
             "$hash  $($_.Name)"
           }
           $hashes | Set-Content release-files/SHA256SUMS.txt -Encoding utf8NoBOM
-      - uses: actions/upload-artifact@v6
+      - name: Install, launch through WebView2, check IPC and uninstall both packages
+        shell: pwsh
+        run: |
+          ./packaging/smoke-windows.ps1 -Artifacts release-files 2>&1 | Tee-Object -FilePath build-logs/lifecycle.log
+      - name: Upload diagnostics even on build or smoke failure
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-logs-${{ github.run_attempt }}
+          path: build-logs/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload verified unsigned installers and SHA-256
+        uses: actions/upload-artifact@v6
         with:
           name: DiskShelf-v${{ env.VERSION }}-windows-x64
           path: release-files/

@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
-import { api, demo, type PlanRequest } from './model'
+import { api, type PlanRequest } from './model'
 import { defaultQuery } from './format'
 
 afterEach(() => {
@@ -9,7 +9,6 @@ afterEach(() => {
 })
 it('sends typed arguments and no execution instruction to the native planner', async () => {
   vi.stubGlobal('window', {})
-  expect(demo).toBe(false)
   const calls: unknown[] = []
   mockIPC((cmd, args) => {
     calls.push([cmd, args])

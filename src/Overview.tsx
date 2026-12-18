@@ -15,7 +15,7 @@ import {
 import { api, type Entry, type UI, type View } from './model'
 import { TileMap, TypeList } from './Map'
 import { defaultQuery, color, leaf } from './format'
-import { navigate } from './state'
+import { navigate, changeRoot } from './state'
 import { scanFolder } from './Shell'
 export function NoScan({ ui }: { ui: UI }) {
   const { t, root, busy } = ui
@@ -33,8 +33,8 @@ export function NoScan({ ui }: { ui: UI }) {
         {busy
           ? ui.status.progress.files.toLocaleString() + ' ' + t('files scanned', '个文件已扫描')
           : t(
-              'Choose a drive or folder to build a private, local space map.',
-              '选择磁盘或文件夹，在本地生成空间分布图。',
+              'Scan a drive or folder to see a local space map. Your files stay unchanged.',
+              '选择磁盘或文件夹，在本地生成空间分布图。扫描仅读取文件。',
             )}
       </p>
       <div className="actions">
@@ -44,7 +44,7 @@ export function NoScan({ ui }: { ui: UI }) {
         {root && (
           <button className="btn primary" disabled={busy} onClick={() => ui.start()}>
             <ScanLine />
-            {t('Scan', '扫描')} {ui.mask(root)}
+            {t('Scan', '扫描')} {ui.mask(leaf(root))}
           </button>
         )}
       </div>
@@ -133,14 +133,43 @@ export function Overview({ ui }: { ui: UI }) {
       <div className="page-head">
         <h1>{t('Storage overview', '磁盘总览')}</h1>
         <div className="actions">
-          <button className="btn" onClick={() => scanFolder(ui)} disabled={busy}>
-            <FolderSearch />
-            {t('Scan folder', '扫描文件夹')}
+          <select
+            aria-label={t('Select drive', '选择磁盘')}
+            disabled={busy || !volumes.length}
+            value={v?.root || ''}
+            onChange={(e) => changeRoot(e.target.value)}
+          >
+            {!v && (
+              <option disabled value="">
+                {t('Select drive', '选择磁盘')}
+              </option>
+            )}
+            {volumes.map((d) => (
+              <option key={d.root} value={d.root}>
+                {leaf(d.root)} · {ui.mask(d.label || t('Local disk', '本地磁盘'))}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn icon"
+            disabled={busy}
+            title={t('Refresh drives', '刷新磁盘')}
+            aria-label={t('Refresh drives', '刷新磁盘')}
+            onClick={ui.refreshDrives}
+          >
+            <RefreshCw />
           </button>
-          <button className="btn primary" disabled={busy || !root} onClick={() => ui.start()}>
-            {s ? <RefreshCw /> : <ScanLine />}
-            {s ? t('Rescan', '重新扫描') : t('Scan drive', '扫描磁盘')}
-          </button>
+          {s && (
+            <>
+              <button className="btn" onClick={() => scanFolder(ui)} disabled={busy}>
+                <FolderSearch />
+                {t('Scan folder', '扫描文件夹')}
+              </button>
+              <button className="btn primary" disabled={busy || !root} onClick={() => ui.start()}>
+                <RefreshCw /> {t('Rescan', '重新扫描')}
+              </button>
+            </>
+          )}
         </div>
       </div>
       {root && (
@@ -155,7 +184,16 @@ export function Overview({ ui }: { ui: UI }) {
                   ? ui.mask(v.label || t('Local disk', '本地磁盘')) + ' (' + leaf(root) + ')'
                   : ui.mask(leaf(root))}
               </h2>
-              <span>{v?.fs || t('Folder scan', '文件夹扫描')}</span>
+              <span>
+                {v?.fs || t('Folder scan', '文件夹扫描')}
+                {!v && s && (
+                  <>
+                    {' '}
+                    · {s.files.toLocaleString()} {t('files', '个文件')} · {s.dirs.toLocaleString()}{' '}
+                    {t('folders', '个文件夹')}
+                  </>
+                )}
+              </span>
             </div>
             <div className="spacer" />
             {v && (

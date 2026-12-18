@@ -52,11 +52,13 @@ export function TileMap({
   ui,
   entries,
   onPick,
+  onRemaining,
   total,
 }: {
   ui: UI
   entries: Entry[]
   onPick: (item: Entry) => void
+  onRemaining?: () => void
   total?: number
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -85,12 +87,18 @@ export function TileMap({
           title +
           ' · ' +
           ui.format(bytes) +
-          (item?.dir ? ' · ' + item.files.toLocaleString() + ' ' + ui.t('files', '个文件') : '')
+          (item?.dir
+            ? ' · ' +
+              item.files.toLocaleString() +
+              ' ' +
+              ui.t(item.files === 1 ? 'file' : 'files', '个文件')
+            : '')
         const Icon = glyph[item?.kind || ''] || File
         const big = w >= 140 && h >= 118,
           medium = w >= 84 && h >= 64
         const pick = () => {
           if (item) onPick(item)
+          else if (onRemaining) onRemaining()
           else ui.go('explorer')
           setHover(undefined)
         }
@@ -140,7 +148,7 @@ export function TileMap({
                 {((100 * bytes) / sum).toFixed(1)}%
                 {item?.dir && w > 182 && (
                   <span>
-                    {item.files.toLocaleString()} {ui.t('files', '个文件')}
+                    {item.files.toLocaleString()} {ui.t(item.files === 1 ? 'file' : 'files', '个文件')}
                   </span>
                 )}
               </div>
@@ -197,7 +205,7 @@ export function TypeList({ ui, compact = false }: { ui: UI; compact?: boolean })
               </>
             )}
             <strong>{ui.format(b.bytes)}</strong>
-            <small>{percent.toFixed(1)}%</small>
+            <small>{percent > 0 && percent < 0.1 ? '<0.1' : percent.toFixed(1)}%</small>
           </button>
         )
       })}

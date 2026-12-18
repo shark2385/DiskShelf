@@ -1,0 +1,159 @@
+PE checksum   : 001EE9F6
+
+Signature Index: 0  (Primary Signature)
+
+Message digest algorithm  : SHA256
+Current message digest    : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A116162EB17D6
+Calculated message digest : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A116162EB17D6
+
+Signer's certificate:
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Corporation
+		Issuer : /C=US/O=Microsoft Corporation/CN=Microsoft Code Signing PCA 2024
+		Serial : 33000002FA6DF9E9FE5312B9E60000000002FA
+		Certificate expiration date:
+			notBefore : Jul 30 20:30:30 2026 GMT
+			notAfter : Jul 28 20:30:30 2027 GMT
+
+Message digest algorithm: SHA256
+
+Authenticated attributes:
+	Microsoft Individual Code Signing purpose
+	Message digest: C4B7CE79BCF95A3CCBE7A98F32FCCB0183585E6CD526A4BA1F5185220C7416E5
+	URL description: https://www.microsoft.com
+	Text description: Microsoft Edge Update
+
+Countersignatures:
+	Timestamp time: Dec  8 20:06:24 2026 GMT
+	Signing time: N/A
+	Hash Algorithm: sha256
+	Issuer: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Time-Stamp PCA 2010
+	Serial: 330000022241D2F6AAFFC8B5FF000100000222
+
+CAfile: msroot.pem
+TSA's certificates file: msroot.pem
+
+Timestamp verified using:
+	------------------
+	Signer #2:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2010
+		Issuer : /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2010
+		Serial : 28CC3A25BFBA44AC449A9B586B4339AA
+		Certificate expiration date:
+			notBefore : Jun 23 21:57:24 2010 GMT
+			notAfter : Jun 23 22:04:01 2035 GMT
+
+	------------------
+	Signer #1:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Time-Stamp PCA 2010
+		Issuer : /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2010
+		Serial : 3300000015C5E76B9E029B4999000000000015
+		Certificate expiration date:
+			notBefore : Sep 30 18:22:25 2021 GMT
+			notAfter : Sep 30 18:32:25 2030 GMT
+
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/OU=Microsoft America Operations/OU=nShield TSS ESN:8900-05E0-D947/CN=Microsoft Time-Stamp Service
+		Issuer : /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Time-Stamp PCA 2010
+		Serial : 330000022241D2F6AAFFC8B5FF000100000222
+		Certificate expiration date:
+			notBefore : Feb 19 19:39:56 2026 GMT
+			notAfter : May 17 19:39:56 2027 GMT
+
+CRL online verification disabled
+
+Timestamp serial number: 6B0EADE4C904
+
+Timestamp Server Signature verification: ok
+Signature verification time: Dec  8 20:06:24 2026 GMT
+Signing certificate chain verified using:
+	------------------
+	Signer #2:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2011
+		Issuer : /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2011
+		Serial : 3F8BC8B5FC9FB29643B569D66C42E144
+		Certificate expiration date:
+			notBefore : Mar 22 22:05:28 2011 GMT
+			notAfter : Mar 22 22:13:04 2036 GMT
+
+	------------------
+	Signer #1:
+		Subject: /C=US/O=Microsoft Corporation/CN=Microsoft Code Signing PCA 2024
+		Issuer : /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Root Certificate Authority 2011
+		Serial : 33000000393BB63719BF061D67000000000039
+		Certificate expiration date:
+			notBefore : Aug  8 20:54:18 2024 GMT
+			notAfter : Mar 22 22:13:04 2036 GMT
+
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Corporation
+		Issuer : /C=US/O=Microsoft Corporation/CN=Microsoft Code Signing PCA 2024
+		Serial : 33000002FA6DF9E9FE5312B9E60000000002FA
+		Certificate expiration date:
+			notBefore : Jul 30 20:30:30 2026 GMT
+			notAfter : Jul 28 20:30:30 2027 GMT
+
+CRL online verification disabled
+Signature verification: ok
+
+
+Signature Index: 1
+
+Message digest algorithm  : SHA256
+Current message digest    : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A1140A7A43D897F0000:error:10800075:PKCS7 routines:PKCS7_verify:certificate verify error:../crypto/pkcs7/pk7_smime.c:298:Verify error: self-signed certificate
+6162EB17D6
+Calculated message digest : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A116162EB17D6
+
+Signer's certificate:
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Issuer : /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Serial : 6457974181D109954F1C10958C654E63
+		Certificate expiration date:
+			notBefore : Jun 15 23:52:54 2020 GMT
+			notAfter : Dec 31 23:59:02 2039 GMT
+
+Message digest algorithm: SHA256
+
+Authenticated attributes:
+	Sequence number: 1
+	Microsoft Individual Code Signing purpose
+	Message digest: C4B7CE79BCF95A3CCBE7A98F32FCCB0183585E6CD526A4BA1F5185220C7416E5
+	Text description: MSEDGE_appguid={F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}&appname=Microsoft%20Edge%20Webview2%20Runtime&needsadmin=prefers_EGDESM_
+
+CAfile: msroot.pem
+TSA's certificates file: msroot.pem
+
+Timestamp is not available
+
+Signing certificate chain verified using:
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Issuer : /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Serial : 6457974181D109954F1C10958C654E63
+		Certificate expiration date:
+			notBefore : Jun 15 23:52:54 2020 GMT
+			notAfter : Dec 31 23:59:02 2039 GMT
+
+	Error: self-signed certificate
+
+PKCS7_verify error
+Failed signing certificate chain retrieved from the signature:
+	------------------
+	Signer #0:
+		Subject: /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Issuer : /C=US/ST=Washington/L=Redmond/O=EdgeBuild/CN=EdgeBuild
+		Serial : 6457974181D109954F1C10958C654E63
+		Certificate expiration date:
+			notBefore : Jun 15 23:52:54 2020 GMT
+			notAfter : Dec 31 23:59:02 2039 GMT
+
+Signature verification: failed
+
+Number of verified signatures: 2
+Succeeded

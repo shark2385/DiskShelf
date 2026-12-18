@@ -13,7 +13,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: 'npm run dev:demo',
+    command: 'npx --no-install vite --port 1421 --strictPort',
     url: 'http://localhost:1421',
     reuseExistingServer: !process.env.CI,
   },

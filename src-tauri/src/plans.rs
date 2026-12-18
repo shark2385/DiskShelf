@@ -3,6 +3,7 @@ use ds_safety::{preview, PlanItem};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
+#[derive(serde::Deserialize)]
 pub struct PlanRequest {
     pub root: String,
     pub mode: String,

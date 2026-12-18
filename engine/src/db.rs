@@ -39,6 +39,11 @@ pub fn entry(row: &Row) -> rusqlite::Result<Entry> {
 
 pub fn lookup(db: &Path, root: &Path, path: &Path) -> Result<Option<Entry>> {
     let con = connect(db)?;
+    // Windows accepts both separators, but the index stores ReadDir paths verbatim.
+    #[cfg(windows)]
+    let normalized = path_str(path)?.replace('/', r"\");
+    #[cfg(windows)]
+    let path = Path::new(&normalized);
     Ok(con.query_row(&format!("SELECT {COLUMNS} FROM entries WHERE scope=(SELECT id FROM roots WHERE path=?) AND path=?"),
         [path_str(root)?,path_str(path)?],entry).optional()?)
 }
@@ -140,10 +145,18 @@ pub fn query(db: &Path, q: &Query) -> Result<Page> {
         _ => "bytes",
     };
     let direction = if q.desc { "DESC" } else { "ASC" };
-    let (total,bytes) = tx.query_row(
-        &format!("SELECT count(*),coalesce(sum(CASE WHEN NOT dir THEN bytes ELSE 0 END),0) FROM entries WHERE {filter}"),
+    // Sibling directories represent disjoint subtrees. Recursive results overlap,
+    // so their map uses file bytes only.
+    let file_bytes = "coalesce(sum(CASE WHEN NOT dir THEN bytes ELSE 0 END),0)";
+    let map_total = if q.parent.is_some() {
+        "coalesce(sum(bytes),0)"
+    } else {
+        file_bytes
+    };
+    let (total, bytes, map_bytes) = tx.query_row(
+        &format!("SELECT count(*), {file_bytes}, {map_total} FROM entries WHERE {filter}"),
         params_from_iter(params.iter()),
-        |r| Ok((r.get(0)?,r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     params.push((q.limit.clamp(1, 5000) as i64).into());
     params.push(i64::try_from(q.offset)?.into());
@@ -154,6 +167,7 @@ pub fn query(db: &Path, q: &Query) -> Result<Page> {
     Ok(Page {
         items,
         total,
+        map_bytes,
         bytes,
     })
 }

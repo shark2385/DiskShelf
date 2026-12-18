@@ -82,6 +82,7 @@ fn cached_hierarchy_exact_lookup_and_history() {
     let top = query(&t.db, &q).unwrap();
     assert_eq!(top.total, 3);
     assert_eq!(top.bytes, 3);
+    assert_eq!(top.map_bytes, 15);
     assert_eq!(top.items[0].name, "foo");
     q.kind = "empty".into();
     assert_eq!(query(&t.db, &q).unwrap().items[0].name, "empty");
@@ -353,4 +354,81 @@ fn extension_filter_is_exact_and_case_insensitive() {
     assert_eq!(p.total, 1);
     assert_eq!(p.bytes, 3);
     assert_eq!(p.items[0].name, "name.PdF");
+}
+
+#[test]
+fn unicode_long_paths_large_files_and_read_only_integrity() {
+    let t = Tree::new();
+    let mut folder = t.root.join("用户 空间");
+    for _ in 0..20 {
+        folder.push("扫描验证-0123456789");
+    }
+    fs::create_dir_all(&folder).unwrap();
+    let hidden = folder.join(".隐藏 文档.数据");
+    fs::write(&hidden, "完整性检查").unwrap();
+    let copy = t.root.join("副本.txt");
+    fs::copy(&hidden, &copy).unwrap();
+    let before = fs::metadata(&hidden).unwrap().modified().unwrap();
+    let large = t.root.join("超大文件.bin");
+    fs::File::create(&large)
+        .unwrap()
+        .set_len(101_000_000)
+        .unwrap();
+    let snapshot = t.scan();
+    assert_eq!(snapshot.files, 3);
+    assert_eq!(snapshot.skipped, 0);
+    let mut q = t.query();
+    q.min = 100_000_000;
+    q.kind = "file".into();
+    let result = query(&t.db, &q).unwrap();
+    assert_eq!(result.total, 1);
+    assert_eq!(result.items[0].name, "超大文件.bin");
+    let groups = t.duplicates();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].items.len(), 2);
+    assert_eq!(fs::read_to_string(&hidden).unwrap(), "完整性检查");
+    assert_eq!(fs::read(&hidden).unwrap(), fs::read(copy).unwrap());
+    assert_eq!(fs::metadata(&hidden).unwrap().modified().unwrap(), before);
+    assert_eq!(fs::metadata(large).unwrap().len(), 101_000_000);
+    assert_eq!(fs::read_dir(folder).unwrap().count(), 1);
+}
+
+#[test]
+fn map_total_is_independent_of_pagination_and_nesting() {
+    let t = Tree::new();
+    t.write("目录/深层/说明.txt", "123456");
+    t.write("目录/文件", "abc");
+    t.scan();
+    let mut q = t.query();
+    q.limit = 1;
+    q.parent = Some(t.item("目录").path);
+    let page = query(&t.db, &q).unwrap();
+    assert_eq!((page.total, page.map_bytes, page.bytes), (2, 9, 3));
+    q.parent = None;
+    assert_eq!(query(&t.db, &q).unwrap().map_bytes, 9);
+}
+
+#[cfg(windows)]
+#[test]
+fn hidden_file_is_indexed_and_exclusive_file_is_skipped() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN;
+    let t = Tree::new();
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .attributes(FILE_ATTRIBUTE_HIDDEN)
+        .open(t.root.join("隐藏.txt"))
+        .unwrap();
+    t.write("locked", "unavailable");
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(t.root.join("locked"))
+        .unwrap();
+    let s = t.scan();
+    assert_eq!((s.files, s.skipped), (1, 1));
+    assert_eq!(t.item("隐藏.txt").name, "隐藏.txt");
+    drop(handle);
+    assert_eq!(t.scan().files, 2);
 }

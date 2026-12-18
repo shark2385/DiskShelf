@@ -12,12 +12,12 @@ import zipfile
 BASE = Path(__file__).resolve().parent.parent
 FOLDERS = {
     ".github", "assets", "public", "src", "src-tauri", "engine", "safety",
-    "docs", "release-kit", "scripts", "tests",
+    "docs", "release-kit", "scripts", "tests", "packaging",
 }
 ROOT = {
     "LICENSE", "THIRD_PARTY_LICENSES.txt", "package-lock.json", "package.json",
     ".gitignore", ".prettierrc.json", "index.html", "tsconfig.json", "vite.config.ts",
-    "eslint.config.js", "playwright.config.ts",
+    "eslint.config.js", "playwright.config.ts", ".gitattributes",
 }
 SKIP = {
     "node_modules", "target", "dist", "gen", ".git", "__pycache__", "test-results",
@@ -25,7 +25,7 @@ SKIP = {
 }
 EXT = {
     ".js", ".ts", ".tsx", ".mjs", ".py", ".css", ".rs", ".md", ".lock", ".sql",
-    ".toml", ".json", ".manifest", ".yml", ".yaml", ".svg", ".png", ".gif", ".ico",
+    ".toml", ".json", ".manifest", ".yml", ".yaml", ".svg", ".png", ".gif", ".ico", ".wxs", ".nsi", ".sh", ".ps1", ".txt",
 }
 SECRET = re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{35,}|sk-[A-Za-z0-9_-]{32,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
 
@@ -75,7 +75,9 @@ def main():
             raise ValueError("Extracted tree differs from source")
         for p in [".gitignore", "engine/tests/index.rs", "src-tauri/tests/service.rs",
                   "safety/src/operations/tests.rs", ".github/scripts/licenses.mjs",
-                  "src-tauri/permissions/native.toml", "assets/demo/tour.gif"]:
+                  "src-tauri/permissions/native.toml", "assets/demo/tour.gif", ".gitattributes",
+                  "packaging/smoke-windows.ps1", "INSTALL.zh-CN.md", "packaging/preview.wxs",
+                  "packaging/setup.nsi", "src-tauri/examples/qa_bridge.rs", "tests/bridge.ts"]:
             if not (root/p).is_file():
                 raise ValueError(f"Missing {p}")
         subprocess.run(["node", ".github/scripts/check-docs.mjs"], cwd=root, check=True)

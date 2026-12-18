@@ -124,8 +124,10 @@ export function Browser({ ui }: { ui: UI }) {
   const [detail, inspect] = useState<Entry>()
   const [scroll, setScroll] = useState(0)
   const scroller = useRef<HTMLDivElement>(null)
+  const sep = root.startsWith('/') ? '/' : '\\'
   const parent = trail.at(-1) || root
-  const recursive = large || empty || !!search || !!filter.kind || !!extension
+  const recursive = large || empty || !!search || !!filter.kind || (tab === 'tree' && !!extension)
+  const siblings = !recursive || (tab === 'map' && filter.kind === 'folder')
   const limit = tab === 'map' ? 500 : 200
   const edit = (p: Partial<Query>) => {
     setFilter({ ...filter, ...p })
@@ -159,13 +161,14 @@ export function Browser({ ui }: { ui: UI }) {
     const q = {
       ...defaultQuery(root),
       ...filter,
-      parent: recursive ? null : parent,
-      kind: empty ? 'empty' : filter.kind || (large ? 'file' : ''),
-      prefix: filter.prefix || (recursive && parent !== root ? parent + '\\' : null),
+      ...(tab === 'map' && { sort: 'bytes', desc: true }),
+      parent: siblings ? parent : null,
+      kind: empty ? 'empty' : filter.kind || (large || (tab === 'map' && recursive) ? 'file' : ''),
+      prefix: (tab === 'tree' && filter.prefix) || (!siblings && parent !== root ? parent + sep : null),
       search,
-      offset,
+      offset: tab === 'map' ? 0 : offset,
       limit,
-      extension: extension.trim().replace(/^\./, ''),
+      extension: tab === 'map' ? '' : extension.trim().replace(/^\./, ''),
     }
     loading(true)
     fail('')
@@ -197,7 +200,7 @@ export function Browser({ ui }: { ui: UI }) {
         .split(/[\\/]+/)
         .filter(Boolean)
       const paths = parts.map(
-        (_, i) => root + (root.endsWith('\\') ? '' : '\\') + parts.slice(0, i + 1).join('\\'),
+        (_, i) => root + (root.endsWith(sep) ? '' : sep) + parts.slice(0, i + 1).join(sep),
       )
       write('')
       edit({ kind: '' })
@@ -428,11 +431,8 @@ export function Browser({ ui }: { ui: UI }) {
                       ui={ui}
                       entries={all}
                       onPick={open}
-                      total={
-                        !recursive && parent === root && page && page.total <= limit
-                          ? s.bytes
-                          : undefined
-                      }
+                      total={page?.map_bytes}
+                      onRemaining={() => setTab('tree')}
                     />
                   ) : (
                     <>
@@ -524,7 +524,7 @@ export function Browser({ ui }: { ui: UI }) {
                   {s.skipped > 0 ? ' · ' + s.skipped + ' ' + t('skipped', '已跳过') : ''}
                 </span>
                 <div className="spacer" />
-                {(page?.total || 0) > limit && (
+                {tab !== 'map' && (page?.total || 0) > limit && (
                   <>
                     <button
                       className="btn icon"

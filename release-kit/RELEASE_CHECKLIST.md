@@ -1,28 +1,15 @@
-# v0.1.0 release approval
+# Windows 验收清单
 
-Complete this checklist against one immutable commit. Preserve evidence in the release record. An unchecked item is pending. This template does not certify a build.
+待验收项使用空框。每次记录提交、系统版本、文件系统、DPI、权限、WebView2 版本与安装包散列。请使用不含个人数据的测试账户和测试目录。
 
-## Source and authority
-
-- [ ] Record the owner’s authorization, repository, commit SHA, reviewer and UTC date. Confirm access and budget for Windows Actions without extra charges.
-- [ ] Verify the source ZIP against the SHA-256 delivered separately. Expand it into an empty directory. Confirm hidden configuration and one project root.
-- [ ] Inspect staged and ignored files for credentials, private paths, databases, test fixtures with personal information and unwanted binaries.
-- [ ] Verify all four dependency locks, versions in package and native manifests, MIT coverage, third-party notices and corresponding redistribution terms.
-- [ ] Check both READMEs, issue forms, security contact, links, original icons, cover, screenshots and demo labels. Compare every advertised feature with the actual default build.
-- [ ] Review [test](TEST_REPORT.md), [build](BUILD_REPORT.md) and [security](SECURITY_AUDIT.md) reports. Resolve findings, record limitations and remove unsupported release claims.
-
-## CI and Windows acceptance
-
-- [ ] Run CI on the intended commit, including web checks, Playwright, formatting, Clippy, Rust tests, dependency audit and license review. Investigate missing, skipped and failed tests.
-- [ ] Inspect the native dependency graph and registered commands. The release must have no experimental operations, arbitrary shell access, destructive IPC or production demo fallback.
-- [ ] Verify scope, protected directories, links, junctions, denied access, hard links, changed files, conflicts, disk-full handling, copy interruption and recovery in an isolated Windows environment. Feature-specific failures block enabling the feature. Stop distribution if a shipping path may cause data loss.
-- [ ] Exercise first run, no scan, real volume and folder scan, pause, resume, cancel, type statistics, treemap navigation, large files, exact duplicates, history persistence, privacy and report export. Check both languages, keyboard focus, scaling, window controls, drag and resize.
-- [ ] Use a clean Windows 11 x64 machine with WebView2. Test the NSIS and MSI installers separately, including launch without a network, standard-user operation and uninstall. Test Windows 10 22H2 x64 separately before claiming compatibility. Record OS builds and any deviations.
-- [ ] Confirm the installed app reports the expected version, uses the correct icon and presents file changes as previews. Never disable operating-system protection during tests.
-
-## Publishing
-
-- [ ] Match tag, source revision, release title, both language sections and the workflow run. Download the tagged artifacts and independently recompute SHA-256 for each listed file.
-- [ ] Attach only the tested installers, checksum manifest, provenance and required licensing material. Confirm WebView2 and unsigned SmartScreen guidance. Omit portable packages unless separately built and verified.
-- [ ] Obtain sign-off for publication and repository visibility. Preview the release, verify links and downloads, then publish. Recheck the files from the published release against the recorded SHA-256 values.
-- [ ] If published assets are wrong, withdraw the affected release, notify users of any safety risk, preserve evidence, fix and test a new version. Never silently move a public tag or replace files under the same checksum.
+- [x] 构建 Windows x64 GNU 程序及两个安装包，校验应用与加载器内容。
+- [x] 在 Wine 下执行离线安装、检查快捷方式、卸载、缺少 WebView2 时拒绝启动。
+- [x] 运行可移植 Rust、Chromium 和真实文件服务测试。记录兼容层失败。
+- [ ] 在 GitHub Windows Runner 上通过 MSVC 构建、测试、WebView2 启动回调和卸载。
+- [ ] Windows 11 x64 和 10 22H2 x64 各用普通账户分别安装两种格式。验证中文用户名、带空格的路径、首次启动、开始菜单、权限、升级、修复、卸载及保留数据范围。
+- [ ] 分别检查已有、缺失和离线 WebView2。测试联网补装、网络失败、取消、重试及 SmartScreen。验证无需任何开发环境。
+- [ ] 检查 100%、125%、150%、200% 缩放和不同 DPI 多屏切换。检查窗口拖动、最小化、还原、关闭、主题、中文字体、系统选取目录、Explorer 定位、剪贴板及应用设置。
+- [ ] 在原生 NTFS 验证隐藏、拒绝访问、被占用、长路径、稀疏、压缩、硬链接、联接循环、替换父目录和云文件。比较扫描前后独立 SHA-256 清单、路径和修改时间。
+- [ ] 验证空盘、拔除可移动盘、磁盘满、扫描与查重暂停取消、应用退出、重启恢复索引、报告不覆盖。记录大目录峰值内存与界面响应。
+- [ ] 在 Windows 复核 Wine 未通过的 6 项。实验性操作只在专用临时测试目录中运行。核对桌面构建不包含实验特性。
+- [ ] 核验源码、对应 Runner 提交与 SHA-256 一致，检查第三方条款、日志脱敏和未签名说明。仅在有授权时发布。

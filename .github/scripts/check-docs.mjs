@@ -4,7 +4,7 @@ import { dirname, resolve, sep } from 'node:path'
 
 const root = process.cwd()
 const documents = [
-  'README.md', 'README.zh-CN.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md',
+  'README.md', 'README.zh-CN.md', 'INSTALL.zh-CN.md', 'release-kit/KNOWN_ISSUES.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md',
   'PRIVACY.md', 'ROADMAP.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'THIRD_PARTY_NOTICES.md', 'docs/cleanup-rule.md', 'docs/visual-assets.md',
   ...['BUILD_REPORT', 'TEST_REPORT', 'SECURITY_AUDIT', 'GITHUB_PUBLISH_INFO', 'RELEASE_NOTES',
     'DOT_HANDOFF', 'RELEASE_CHECKLIST'].map(name => 'release-kit/' + name + '.md'),

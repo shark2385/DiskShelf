@@ -163,12 +163,51 @@ async fn export_report(
     .await
 }
 
+// The runner verifies that the installed WebView can load the embedded UI
+// and call settings, drive discovery and status over the real IPC channel.
+#[tauri::command]
+fn ui_ready(app: tauri::AppHandle) {
+    if std::env::args_os().any(|arg| arg == "--smoke-test") {
+        app.exit(17); // Distinct from an ordinary user closing the window.
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    if tauri::webview_version().is_err() {
+        if !std::env::args_os().any(|arg| arg == "--smoke-test") {
+            rfd::MessageDialog::new()
+                .set_title("DiskShelf")
+                .set_level(rfd::MessageLevel::Error)
+                .set_description("需要 Microsoft Edge WebView2 运行时。请联网后重新运行安装程序。\nInstall Microsoft Edge WebView2 Runtime or run Setup again while online.")
+                .show();
+        }
+        std::process::exit(2);
+    }
+    let result = tauri::Builder::default()
         .setup(|app| {
             let window = app
                 .get_webview_window("main")
                 .ok_or("Missing main window")?;
+            // The configured size is logical. Clamp physical bounds to the
+            // monitor work area so the title bar survives high DPI and taskbars.
+            if let (Ok(Some(monitor)), Ok(size)) = (window.current_monitor(), window.outer_size()) {
+                let work = monitor.work_area();
+                if size.width > work.size.width || size.height > work.size.height {
+                    let width = size.width.min(work.size.width);
+                    let height = size.height.min(work.size.height);
+                    let min = tauri::LogicalSize::new(890.0, 620.0)
+                        .to_physical::<u32>(monitor.scale_factor());
+                    window.set_min_size(Some(tauri::PhysicalSize::new(
+                        min.width.min(width),
+                        min.height.min(height),
+                    )))?;
+                    window.set_size(tauri::PhysicalSize::new(width, height))?;
+                    window.set_position(tauri::PhysicalPosition::new(
+                        work.position.x + ((work.size.width - width) / 2) as i32,
+                        work.position.y + ((work.size.height - height) / 2) as i32,
+                    ))?;
+                }
+            }
             let mica = window_vibrancy::apply_mica(&window, None).is_ok();
             let local = app.path().app_local_data_dir()?;
             let temp = app.path().local_data_dir().ok().map(|d| d.join("Temp"));
@@ -184,6 +223,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            ui_ready,
             volumes,
             choose_folder,
             temp_folder,
@@ -202,6 +242,15 @@ pub fn run() {
             apps,
             open_apps
         ])
-        .run(tauri::generate_context!())
-        .expect("DiskShelf could not start. Check the WebView2 runtime and local data access.");
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        if !std::env::args_os().any(|arg| arg == "--smoke-test") {
+            rfd::MessageDialog::new()
+                .set_title("DiskShelf")
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(format!("无法启动。请检查 Microsoft Edge WebView2 运行时和本地数据目录权限。\nStartup failed. Check Microsoft Edge WebView2 Runtime and local data access.\n\n{error}"))
+                .show();
+        }
+        std::process::exit(1);
+    }
 }

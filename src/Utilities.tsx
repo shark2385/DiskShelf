@@ -509,7 +509,7 @@ function SettingsPage({ ui }: { ui: UI }) {
           <h2>{t('About DiskShelf', '关于 DiskShelf')}</h2>
           <div className="util-box">
             <OptionRow label={t('Version', '版本')}>
-              <span>DiskShelf 0.1.0</span>
+              <span>DiskShelf 0.1.0-preview</span>
             </OptionRow>
             <OptionRow label={t('License', '许可证')}>
               <span>MIT</span>
@@ -915,19 +915,17 @@ function AppsPage({ ui }: { ui: UI }) {
           '安装大小为 Windows 记录的估算值。选择应用，与最近一次目录扫描结果对比。',
         )}
       >
-        {!ui.demo && (
-          <button
-            className="btn"
-            onClick={() =>
-              api
-                .open_apps()
-                .catch(() => ui.notify(t('Could not open Windows Settings.', '无法打开 Windows 设置。')))
-            }
-          >
-            <ExternalLink size={15} />
-            {t('Windows app settings', 'Windows 应用设置')}
-          </button>
-        )}
+        <button
+          className="btn"
+          onClick={() =>
+            api
+              .open_apps()
+              .catch(() => ui.notify(t('Could not open Windows Settings.', '无法打开 Windows 设置。')))
+          }
+        >
+          <ExternalLink size={15} />
+          {t('Windows app settings', 'Windows 应用设置')}
+        </button>
       </Heading>
       <div className="util-tools">
         <label className="util-search">
