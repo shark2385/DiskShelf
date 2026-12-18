@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="1024" height="1024">
+<title>DiskShelf</title>
+<rect width="96" height="96" rx="22" fill="#edf5ff"/>
+<path fill="#1c548f" d="M17 21q0-4 4-4h26v62H21q-4 0-4-4z"/>
+<path fill="#3276c4" d="M53 17c16 1 27 12 28 28H53z"/>
+<path fill="#579fe9" d="M53 51h28c-1 16-12 27-28 28z"/>
+</svg>

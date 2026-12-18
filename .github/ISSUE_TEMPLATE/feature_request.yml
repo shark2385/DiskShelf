@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to local disk analysis or safe file planning.
+title: "[Idea] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Give an example with invented file names. Explain how often this comes up.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should appear in the interface and what alternatives have you considered?
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety and privacy
+      description: What should happen if permission changes, a file is replaced, the destination fills up or the user cancels?

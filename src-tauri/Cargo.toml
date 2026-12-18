@@ -1,0 +1,36 @@
+[package]
+name = "diskshelf"
+version = "0.1.0"
+description = "Offline Windows storage analysis and safe file planning"
+authors = ["DiskShelf contributors"]
+edition = "2021"
+license = "MIT"
+publish = false
+default-run = "DiskShelf"
+
+[[bin]]
+name = "DiskShelf"
+path = "src/main.rs"
+
+[dependencies]
+ds_engine = { path = "../engine" }
+ds_safety = { path = "../safety", default-features = false }
+tempfile = "3"
+rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+tauri = { version = "2", features = [] }
+window-vibrancy = "0.8"
+rfd = { version = "0.15", default-features = false }
+winreg = "0.55"
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Com", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

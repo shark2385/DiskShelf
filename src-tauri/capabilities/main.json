@@ -1,0 +1,18 @@
+{
+  "identifier": "main",
+  "description": "Only local main-window titlebar controls. No general file, process, shell or HTTP authority.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": [
+    "storage-analysis",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging"
+  ]
+}

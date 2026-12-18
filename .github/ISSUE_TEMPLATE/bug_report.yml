@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible issue using a disposable directory and anonymized paths.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities or potential data loss, see SECURITY.md first. Never upload a scan database, an unredacted report or personal files.
+  - type: input
+    id: system
+    attributes:
+      label: Environment
+      description: DiskShelf tag or commit, Windows edition and build, architecture, filesystem and WebView2 version. Identify Web UI Preview if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use made-up file names. Describe links, permissions, cloud placeholders or removable media if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: Include any error message after removing paths, usernames and device identifiers.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed private details from text and attachments.
+          required: true

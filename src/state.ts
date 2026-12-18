@@ -1,0 +1,242 @@
+import { create } from 'zustand'
+import { useEffect, useRef, useState } from 'react'
+import i18next from 'i18next'
+import {
+  api,
+  demo,
+  type Settings,
+  type Snapshot,
+  type Status,
+  type UI,
+  type View,
+  type Volume,
+  type Log,
+} from './model'
+import { masked, size } from './format'
+
+const defaults: Settings = {
+  lang: navigator.language.startsWith('zh') ? 'zh-CN' : 'en',
+  theme: 'dark',
+  privacy: false,
+  threads: 4,
+  unit: 'decimal',
+  protected: [],
+  excluded: [],
+  defaultRoot: '',
+}
+const idle: Status = {
+  task: '',
+  root: '',
+  state: 'idle',
+  error: '',
+  progress: { files: 0, dirs: 0, bytes: 0, skipped: 0 },
+}
+interface Navigation {
+  view: View
+  trail: string[]
+  search: string
+  kind: string
+  selection: string[]
+  root: string
+  message: string
+  until: number
+}
+export const useNav = create<Navigation>(() => ({
+  view: 'overview',
+  trail: [],
+  search: '',
+  kind: '',
+  selection: [],
+  root: '',
+  message: '',
+  until: 0,
+}))
+export const navigate = (view: View, patch: Partial<Navigation> = {}) =>
+  useNav.setState({ view, search: '', kind: '', trail: [], ...patch })
+export const notify = (message: string) => useNav.setState({ message, until: Date.now() + 4100 })
+const select = (selection: string[]) =>
+  useNav.setState({ selection: [...new Set(selection)].slice(0, 2000) })
+export function changeRoot(root: string) {
+  if (useNav.getState().root !== root)
+    useNav.setState({ root, trail: [], selection: [], search: '', kind: '' })
+}
+void i18next.init({
+  lng: defaults.lang,
+  fallbackLng: 'en',
+  resources: { en: { translation: {} }, 'zh-CN': { translation: {} } },
+  initAsync: false,
+  keySeparator: false,
+  nsSeparator: false,
+  interpolation: { escapeValue: false },
+})
+function translate(lang: string, en: string, cn: string) {
+  if (!i18next.exists(en, { lng: 'en' })) {
+    i18next.addResource('en', 'translation', en, en)
+    i18next.addResource('zh-CN', 'translation', en, cn)
+  }
+  return i18next.t(en, { lng: lang, defaultValue: lang === 'en' ? en : cn })
+}
+export function useDesktop(): UI {
+  const { view, root, selection } = useNav()
+  const [settings, setSettings] = useState(defaults),
+    [volumes, setVolumes] = useState<Volume[]>([])
+  const [history, setHistory] = useState<Snapshot[]>([]),
+    [status, setStatus] = useState(idle),
+    [logs, setLogs] = useState<Log[]>([])
+  const [revision, refresh] = useState(0)
+  const [pending, setPending] = useState(false)
+  const loading = useRef(false)
+  const t = (en: string, zh: string) => translate(settings.lang, en, zh)
+  const fail = (error: unknown) =>
+    notify(
+      settings.privacy ? t('Request failed. Check access.', '请求失败，请检查权限。') : String(error),
+    )
+  async function save(patch: Partial<Settings>) {
+    const next = { ...settings, ...patch }
+    try {
+      await api.save_settings(JSON.stringify(next))
+      setSettings(next)
+      if (patch.privacy) notify('')
+    } catch (e) {
+      fail(e)
+    }
+  }
+  useEffect(() => {
+    let stale = false
+    async function init() {
+      const cfg = { ...defaults, ...JSON.parse(await api.get_settings()) } as Settings
+      if (stale) return
+      setSettings(cfg)
+      const v = await api.volumes()
+      if (stale) return
+      setVolumes(v)
+      changeRoot((v.find((d) => d.root === cfg.defaultRoot) || v[0])?.root || '')
+      setStatus(await api.status())
+    }
+    init().catch((e) => notify(String(e)))
+    return () => {
+      stale = true
+    }
+  }, [])
+  useEffect(() => {
+    let stale = false
+    if (root)
+      api
+        .history(root)
+        .then((h) => {
+          if (!stale) setHistory(h)
+        })
+        .catch((e) => {
+          if (!stale) fail(e)
+        })
+    api
+      .logs()
+      .then((list) => {
+        if (!stale) setLogs(list)
+      })
+      .catch(fail)
+    if (revision > 0) api.volumes().then(setVolumes).catch(fail)
+    return () => {
+      stale = true
+    }
+  }, [root, revision])
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme:light)')
+    const apply = () => {
+      const theme = settings.theme === 'system' ? (media.matches ? 'light' : 'dark') : settings.theme
+      document.documentElement.dataset.theme = theme
+      document.documentElement.dataset.mica = String(Boolean(settings._mica))
+      document.documentElement.lang = settings.lang
+      void i18next.changeLanguage(settings.lang)
+    }
+    apply()
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [settings])
+  const active = status.state === 'running' || status.state === 'paused'
+  function update(next: Status) {
+    setStatus(next)
+    if (next.state === 'failed') fail(next.error)
+    if (!['running', 'paused', 'idle'].includes(next.state)) refresh((x) => x + 1)
+  }
+  useEffect(() => {
+    if (!active) return
+    let stale = false
+    const timer = window.setTimeout(
+      () =>
+        api
+          .status()
+          .then((s) => {
+            if (!stale) update(s)
+          })
+          .catch((e) => {
+            fail(e)
+            setStatus({ ...idle, state: 'failed' })
+          }),
+      350,
+    )
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [status])
+  const start: UI['start'] = async (task = 'scan', path = root) => {
+    if (!path || active || loading.current) return
+    loading.current = true
+    setPending(true)
+    try {
+      await api.start(path, task)
+      if (task === 'scan') {
+        changeRoot(path)
+        useNav.setState({ selection: [], trail: [] })
+      }
+      update(await api.status())
+    } catch (e) {
+      fail(e)
+    } finally {
+      loading.current = false
+      setPending(false)
+    }
+  }
+  const control: UI['control'] = async (action) => {
+    try {
+      await api.control(action)
+      update(await api.status())
+    } catch (e) {
+      fail(e)
+    }
+  }
+  const current = history[0]?.root === root ? history : []
+  return {
+    view,
+    root,
+    settings,
+    save,
+    volumes,
+    history: current,
+    snapshot: current[0],
+    logs,
+    status,
+    busy: active || pending,
+    selection,
+    select,
+    t,
+    go: navigate,
+    notify,
+    control,
+    start,
+    demo,
+    format: (bytes) => size(bytes, settings.unit === 'binary'),
+    mask: (s) => (settings.privacy ? masked(s) : s),
+    date: (unix) =>
+      unix
+        ? new Date(unix * 1000).toLocaleString(settings.lang, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '—',
+  }
+}

@@ -1,0 +1,66 @@
+name: Windows release artifacts
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  package:
+    needs: verify
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check the version, tag and release notes
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable x.y.z version' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag/version mismatch' }
+          if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -cne $version) { throw 'Tauri/version mismatch' }
+          if ((Get-Content release-kit/RELEASE_NOTES.md -Raw) -notlike "*v$version*") { throw 'Missing release notes' }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: npm ci --no-audit
+      - name: Build unsigned x64 NSIS and WiX installers
+        run: npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi -- --locked
+      - name: Collect installers, provenance and checksums
+        shell: pwsh
+        run: |
+          $bundle = 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle'
+          $out = New-Item -ItemType Directory -Path release-files
+          foreach ($pattern in 'nsis/*.exe', 'msi/*.msi') {
+            $files = @(Get-ChildItem -Path "$bundle/$pattern" -File)
+            if (!$files.Count) { throw "Missing $pattern" }
+            foreach ($file in $files) {
+              if ($file.Length -eq 0) { throw "Empty $file" }
+              Copy-Item $file.FullName $out.FullName
+            }
+          }
+          Copy-Item release-kit/RELEASE_NOTES.md,LICENSE,THIRD_PARTY_NOTICES.md,THIRD_PARTY_LICENSES.txt $out.FullName
+          @("DiskShelf v$env:VERSION (Windows x64, unsigned)", "Commit $env:GITHUB_SHA",
+            "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
+            Set-Content release-files/BUILD.txt -Encoding utf8NoBOM
+          $hashes = Get-ChildItem release-files -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $hashes | Set-Content release-files/SHA256SUMS.txt -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DiskShelf-v${{ env.VERSION }}-windows-x64
+          path: release-files/
+          if-no-files-found: error
+          retention-days: 14

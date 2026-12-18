@@ -1,0 +1,89 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit
+      - run: node .github/scripts/check-docs.mjs
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  windows:
+    name: Windows x64 native checks
+    runs-on: windows-2022
+    timeout-minutes: 55
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/native-target
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit
+      - run: npm run build
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: rustup default stable
+      - name: Check formatting, run Clippy and test each crate
+        shell: pwsh
+        run: |
+          foreach ($crate in 'engine', 'safety', 'src-tauri') {
+            $manifest = "$crate/Cargo.toml"
+            $features = @()
+            # Exercise the isolated write tests only in the safety crate.
+            if ($crate -eq 'safety') { $features = @('--all-features') }
+            cargo fmt --manifest-path $manifest --all -- --check
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            cargo clippy --manifest-path $manifest --locked --all-targets @features -- -D warnings
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            cargo test --manifest-path $manifest --locked @features
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm audit --audit-level=high
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: cargo install cargo-audit --locked
+      - name: Check all three independent locks against RustSec
+        run: |
+          for crate in engine safety src-tauri; do
+            cargo audit --file "$crate/Cargo.lock"
+          done
+      - name: Review dependency licenses
+        run: node .github/scripts/licenses.mjs
