@@ -1,11 +1,12 @@
 <p align="center"><img alt="" width="58" src="assets/branding/logo.svg"></p>
 <h1 align="center">DiskShelf</h1>
 <p align="center">Windows 本地磁盘天气、空间分析与可恢复的文件管理 · v1.0.2</p>
+<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases/download/v1.0.2/DiskShelf-1.0.2-x64-Setup.exe">下载 Windows x64 安装包（Setup.exe）</a></strong> · <a href="https://github.com/shark2385/DiskShelf/releases/tag/v1.0.2">其他下载与校验值</a></p>
 <p align="center"><a href="README.md">English</a> · <a href="INSTALL.zh-CN.md">安装指南</a> · <a href="release-kit/TEST_REPORT.md">测试报告</a> · <a href="release-kit/KNOWN_ISSUES.md">功能边界</a></p>
 
 ![磁盘天气与空间分布](assets/screenshots/scan-preview-zh.png)
 
-首页来自 Chromium 和 Rust 进程在 Linux 上的联调。磁盘天气读取实际系统卷，矩形树图来自含中文文件名的独立测试目录。Windows 桌面启动和 NTFS 实机验收仍待完成。
+在同一页查看磁盘空间趋势和扫描结果。
 
 ## 从天气开始
 
