@@ -1,3 +1,7 @@
+> **[下载 Windows x64 安装包 · Download Setup.exe](https://github.com/shark2385/DiskShelf/releases/download/v0.1.0-preview/DiskShelf-0.1.0-preview-x64-Setup.exe)**
+>
+> v0.1.0-preview · 未签名预览版 / unsigned preview · [MSI、SHA-256 和版本说明 / All release assets](https://github.com/shark2385/DiskShelf/releases/tag/v0.1.0-preview)
+
 <p align="center">
   <img src="assets/branding/logo.svg" alt="DiskShelf" width="56">
 </p>
