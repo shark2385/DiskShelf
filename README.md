@@ -1,11 +1,12 @@
 <p align="center"><img alt="" width="58" src="assets/branding/logo.svg"></p>
 <h1 align="center">DiskShelf</h1>
 <p align="center">Disk Weather, local storage analysis and reversible file management for Windows · v1.0.2</p>
+<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases/download/v1.0.2/DiskShelf-1.0.2-x64-Setup.exe">Download for Windows x64 (Setup.exe)</a></strong> · <a href="https://github.com/shark2385/DiskShelf/releases/tag/v1.0.2">Other downloads and checksums</a></p>
 <p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="release-kit/RELEASE_NOTES.md">Release notes</a> · <a href="release-kit/TEST_REPORT.md">Test report</a> · <a href="release-kit/KNOWN_ISSUES.md">Limitations</a></p>
 
 ![Disk Weather and live scan results](assets/screenshots/scan-preview.png)
 
-The screenshot shows Chromium connected to the Rust service on Linux. Disk Weather reads the real host volume. The map shows a scan of a disposable folder containing real files. Native Windows validation is pending.
+Disk Weather shows the selected drive’s space trend alongside live scan results.
 
 ## Read the forecast
 
@@ -30,7 +31,7 @@ Quarantine retains the file on its original volume and does not reclaim its stor
 
 ## Installation and compatibility
 
-Check the actual version on [GitHub Releases](https://github.com/shark2385/DiskShelf/releases) or use the supplied archive. Verify the SHA-256 of the installer against the matching manifest. Choose one installer. Setup can download WebView2 when needed. The cross-built MSI requires WebView2 beforehand. Open DiskShelf from Start. Uninstall through Windows Settings → Apps. Restore quarantined files first and keep the local recovery data.
+Check the actual version on [GitHub Releases](https://github.com/shark2385/DiskShelf/releases) or use the supplied archive. Verify the SHA-256 of the installer against the matching manifest. Choose one installer. Setup can download WebView2 when needed. The MSI requires WebView2 beforehand. Open DiskShelf from Start. Uninstall through Windows Settings → Apps. Restore quarantined files first and keep the local recovery data.
 
 The target is Windows 11 x64, with Windows 10 22H2 x64 compatibility still to be confirmed. These unsigned builds may trigger SmartScreen. No developer tools are required to run an installed copy.
 
