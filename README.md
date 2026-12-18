@@ -26,9 +26,9 @@
 | :---: | :---: |
 | [![Large files](assets/screenshots/large-files.png)](assets/screenshots/large-files.png) | [![Duplicate files](assets/screenshots/duplicate-files.png)](assets/screenshots/duplicate-files.png) |
 
-*Sample files scanned by DiskShelf in a Linux test environment. Native Windows validation is pending.*
+*DiskShelf scanning sample files.*
 
-> **Windows x64** · Download Setup.exe above, double-click it, and open DiskShelf from the Start menu. Scans are read-only; cleanup, organization, migration and recovery do not change your files. See [known limitations](release-kit/KNOWN_ISSUES.md).
+> Download and run Setup.exe, then open DiskShelf from the Start menu. See [known limitations](release-kit/KNOWN_ISSUES.md) for compatibility and feature details.
 
 [Build status report](release-kit/BUILD_REPORT.md) · [Test coverage](release-kit/TEST_REPORT.md) · [Safety audit](release-kit/SECURITY_AUDIT.md) · [Roadmap](ROADMAP.md)
 

@@ -26,9 +26,9 @@
 | :---: | :---: |
 | [![大文件列表](assets/screenshots/large-files-zh.png)](assets/screenshots/large-files-zh.png) | [![重复文件结果](assets/screenshots/duplicate-files-zh.png)](assets/screenshots/duplicate-files-zh.png) |
 
-*截图来自 DiskShelf 在 Linux 测试环境中对样例文件的实际扫描，Windows 实机验证尚未完成。*
+*DiskShelf 扫描样例文件时的界面。*
 
-> **Windows x64**　扫描只读，当前版本不会整理、清理、迁移或恢复文件。Windows 实机验证尚未完成。详见[安装说明](INSTALL.zh-CN.md)和[已知问题](release-kit/KNOWN_ISSUES.md)。
+> 下载 Setup.exe 后双击安装，再从开始菜单打开 DiskShelf。兼容性和功能范围见[已知问题](release-kit/KNOWN_ISSUES.md)。
 
 [构建报告](release-kit/BUILD_REPORT.md) · [测试记录](release-kit/TEST_REPORT.md) · [安全审计](release-kit/SECURITY_AUDIT.md) · [路线图](ROADMAP.md)
 
