@@ -13,6 +13,19 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+fn lock_journal(folder: &Path) -> Result<File> {
+    let log = File::options()
+        // Windows LockFileEx needs GENERIC_READ or GENERIC_WRITE. Add read
+        // access so the journal remains append-only for writes.
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(folder.join("transactions.jsonl"))
+        .map_err(err)?;
+    log.try_lock().map_err(err)?;
+    Ok(log)
+}
+
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -387,12 +400,7 @@ impl Service {
             errors: vec![],
             delta: None,
         };
-        let mut log = File::options()
-            .append(true)
-            .create(true)
-            .open(self.folder.join("transactions.jsonl"))
-            .map_err(err)?;
-        log.try_lock().map_err(err)?;
+        let mut log = lock_journal(&self.folder)?;
         let guards = self.guards()?;
         a.progress.store(0, Ordering::Release);
         a.total.store(b.items.len(), Ordering::Release);
@@ -514,12 +522,7 @@ impl Service {
     }
     pub fn reconcile(&self) -> Result<usize> {
         let _guard = self.idle_guard()?;
-        let log = File::options()
-            .append(true)
-            .create(true)
-            .open(self.folder.join("transactions.jsonl"))
-            .map_err(err)?;
-        log.try_lock().map_err(err)?;
+        let _log = lock_journal(&self.folder)?;
         let db = lock(&self.actions.db)?;
         let mut stmt = db
             .prepare("SELECT id,ticket FROM changes WHERE status IN ('pending','review')")
@@ -658,5 +661,30 @@ impl Service {
             })?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Seek, SeekFrom, Write};
+
+    #[test]
+    fn journal_lock_excludes_other_handles_and_keeps_writes_append_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("transactions.jsonl");
+        std::fs::write(&path, b"first\n").unwrap();
+
+        let mut journal = lock_journal(dir.path()).expect("lock transaction journal");
+        let another = File::open(&path).unwrap();
+        assert!(matches!(
+            another.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        journal.seek(SeekFrom::Start(0)).unwrap();
+        journal.write_all(b"second\n").unwrap();
+        drop(journal);
+        assert_eq!(std::fs::read(path).unwrap(), b"first\nsecond\n");
+        drop(lock_journal(dir.path()).expect("reacquire transaction journal"));
     }
 }
