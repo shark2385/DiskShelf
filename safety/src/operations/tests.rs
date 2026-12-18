@@ -3,6 +3,28 @@ use crate::tests::sandbox;
 
 const DATA: &[u8] = b"authorized contents";
 
+
+#[cfg(windows)]
+fn own_fixture(file: &Path) {
+    // An elevated runner may create files owned by Administrators instead
+    // of its individual account. Keep the production owner check strict;
+    // assign only this test-created source to the runner's individual SID.
+    if platform::check_owner(&File::open(file).unwrap()).is_err() {
+        let output = std::process::Command::new("takeown.exe")
+            .arg("/F")
+            .arg(file)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "could not take ownership of test fixture: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        platform::check_owner(&File::open(file).unwrap()).unwrap();
+    }
+}
+
 struct Lab {
     root: tempfile::TempDir,
     file: PathBuf,
@@ -22,6 +44,8 @@ impl Lab {
             .open(root.path().join("journal"))
             .unwrap();
         fs::write(&file, DATA).unwrap();
+        #[cfg(windows)]
+        own_fixture(&file);
         let output = root.path().join("destination");
         let vault = root.path().join("vault");
         fs::create_dir(&vault).unwrap();
