@@ -1,3 +1,4 @@
+import { review, RecoveryList, CleanupTargets } from './Actions'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -78,7 +79,7 @@ function FileMark({ path, kind }: { path: string; kind?: string }) {
 
 function reasonText(reason: string, t: T) {
   const labels: Record<string, string> = {
-    temp_expired: t('Temporary file · 7+ days old', '临时文件 · 已满 7 天'),
+    temp_expired: t('Expired temporary or cache file', '过期临时文件或缓存'),
     not_eligible: t('Outside the cleanup rule', '未满足清理规则'),
     protected: t('Protected location', '受保护的位置'),
     outside_scope: t('Outside the approved folder', '超出授权目录'),
@@ -169,8 +170,8 @@ function PreviewNote({ ui }: Props) {
     <div className="dp-note">
       <LockKeyhole size={13} />
       {ui.t(
-        'Preview only. DiskShelf will not change or delete your files.',
-        '仅供预览。DiskShelf 不会改动或删除你的文件。',
+        'Review before applying. DiskShelf skips conflicts and never overwrites files.',
+        '执行前需核对并确认。有同名文件时跳过，绝不覆盖。',
       )}
     </div>
   )
@@ -330,6 +331,19 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
               )}
               {count(rows.length - available.length)} {t('skipped', '项跳过')}
             </span>
+            <button
+              className="btn primary"
+              disabled={
+                !selected.length ||
+                ui.busy ||
+                (!settings._reviewed &&
+                  (mode === 'migrate' ||
+                    (cleanup && selected.some((x) => /\\windows\\temp\\/i.test(x.path)))))
+              }
+              onClick={() => review({ mode, paths: selected.map((x) => x.path), target, group })}
+            >
+              {t('Review changes', '预览变更')}
+            </button>
           </div>
           {!cleanup && !selection.length && page.total > pageSize && (
             <p className="dp-caveat">
@@ -434,8 +448,8 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
                         <b>{t('Recovery', '恢复')}</b>{' '}
                         {item.recoverable
                           ? t(
-                              'Possible in principle, unavailable in preview',
-                              '理论可恢复，预览版未启用',
+                              'Requires an unchanged file and a free original path',
+                              '文件未变且原路径空闲时可恢复',
                             )
                           : t('Not guaranteed', '无法保证恢复')}
                       </div>
@@ -571,8 +585,8 @@ function Planner({ ui }: Props) {
             <div className="dp-rule">
               <ShieldCheck size={19} />
               <span>
-                {t('User temp folder', '用户临时目录')}
-                <small>*.tmp · {t('7+ days', '至少 7 天')}</small>
+                {t('Temp or DirectX cache', '临时文件或 DirectX 缓存')}
+                <small>{t('7 / 30 days', '7 / 30 天')}</small>
               </span>
             </div>
           ) : migration ? (
@@ -611,8 +625,8 @@ function Planner({ ui }: Props) {
             <p>
               <code>temp_expired</code> ·{' '}
               {t(
-                'Only .tmp files last modified at least seven days ago directly in the current user’s LocalAppData\\Temp folder qualify. Links, protected files and subfolders are excluded.',
-                '仅检查当前用户 LocalAppData\\Temp 目录下至少 7 天未修改的 .tmp 文件。排除链接、受保护文件和子目录。',
+                'User and system Temp folders allow .tmp files aged 7+ days. DirectX cache allows .cache, .bin and .idx aged 30+ days. Direct children only. Links and protected files are skipped.',
+                '用户和系统 Temp 仅检查至少 7 天的 .tmp，DirectX 缓存仅检查至少 30 天的 .cache、.bin 和 .idx。仅检查第一层，跳过链接和保护文件。',
               )}
             </p>
           </details>
@@ -644,7 +658,21 @@ function Planner({ ui }: Props) {
           </div>
         )}
       </div>
+      {cleanup && <CleanupTargets ui={ui} />}
       <PreviewNote ui={ui} />
+      {!ui.settings._reviewed && (migration || cleanup) && (
+        <p className="muted">
+          {migration
+            ? t(
+                'Migration is locked pending Windows verification of NTFS streams. You can check names and available space.',
+                '迁移执行已锁定，等待 Windows 上的 NTFS 数据流验证。可以先核对文件名和剩余空间。',
+              )
+            : t(
+                'System Temp changes are locked pending Windows verification. Review user Temp or DirectX cache separately. Quarantine uses the original disk.',
+                '系统 Temp 变更等待 Windows 验证，已锁定。可单独扫描用户临时目录或 DirectX 缓存。同盘隔离不释放空间。',
+              )}
+        </p>
+      )}
       {scanning ? (
         <Notice icon={<ScanLine size={22} />}>
           {t('Scanning files…', '正在扫描文件…')} {count(ui.status.progress.files)}
@@ -712,6 +740,22 @@ function MatchGroup({
         <strong className="dp-push">
           {format(data.savings)} {t('potential', '预计可节省')}
         </strong>
+        <button
+          className="btn"
+          disabled={ui.busy || !keep}
+          onClick={() =>
+            review({
+              mode: 'duplicate',
+              paths: data.items
+                .filter((x) => x.path !== keep)
+                .map((x) => x.path)
+                .slice(0, 2000),
+              keep,
+            })
+          }
+        >
+          {t('Isolate extra copies', '隔离重复副本')}
+        </button>
       </div>
       <div role="radiogroup" aria-label={t('Choose a copy to keep', '选择要保留的副本')}>
         {data.items.slice(offset, offset + limit).map((entry, i) => {
@@ -916,8 +960,8 @@ function Duplicates({ ui }: Props) {
               <div className="dp-section-head" ref={header}>
                 <p>
                   {t(
-                    'Mark one copy to keep per group. This preview deletes nothing.',
-                    '每组选定一个保留副本。仅作临时标记，不会删除文件。',
+                    'Mark one copy to keep per group. Verify copies before quarantine.',
+                    '每组选定一个保留副本。隔离其他副本前会再次校验。',
                   )}
                 </p>
                 <select
@@ -976,20 +1020,7 @@ function Recovery({ ui }: Props) {
           {t('Activity log', '操作日志')}
         </button>
       </Header>
-      <div className="panel dp-recovery">
-        <ShieldCheck size={34} strokeWidth={1.5} />
-        <h2>{t('No file changes to undo', '没有需要撤销的文件变更')}</h2>
-        <p>
-          {t(
-            'This version previews cleanup, organization and migration. It does not move files to quarantine or the Windows Recycle Bin.',
-            '本版本仅预览清理、整理与迁移方案，不会将文件移入隔离区或 Windows 回收站。',
-          )}
-        </p>
-        <button className="dp-link" onClick={() => ui.go('cleanup')}>
-          {t('Review cleanup rules', '查看清理规则')}
-          <ArrowRight size={14} />
-        </button>
-      </div>
+      <RecoveryList ui={ui} />
       <div className="dp-section-head">
         <h2>{t('File protection', '文件保护')}</h2>
         <button className="dp-link" onClick={() => ui.go('settings')}>

@@ -13,8 +13,11 @@ pub fn pin(dir: &Path) -> io::Result<File> {
 }
 
 pub fn exclusive(path: &Path) -> io::Result<File> {
+    exclusive_item(path, false)
+}
+pub fn exclusive_item(path: &Path, dir: bool) -> io::Result<File> {
     let f = File::open(path)?;
-    if f.metadata()?.uid() != rustix::process::getuid().as_raw() {
+    if f.metadata()?.is_dir() != dir || f.metadata()?.uid() != rustix::process::getuid().as_raw() {
         return Err(deny("wrong owner"));
     }
     f.try_lock()?;
@@ -38,7 +41,7 @@ pub fn free(dir: &Path) -> io::Result<u64> {
 pub fn rename(handle: &File, from: &Path, to: &Path) -> io::Result<()> {
     let a = handle.metadata()?;
     let b = from.symlink_metadata()?;
-    if (a.dev(), a.ino(), a.nlink()) != (b.dev(), b.ino(), 1) {
+    if (a.dev(), a.ino()) != (b.dev(), b.ino()) || (!a.is_dir() && a.nlink() != 1) {
         return Err(deny("replaced before move"));
     }
     let source = pin(parent(from)?)?;
@@ -52,4 +55,14 @@ pub fn rename(handle: &File, from: &Path, to: &Path) -> io::Result<()> {
     )?;
     target.sync_all()?;
     source.sync_all()
+}
+pub fn dispose(file: File, path: &Path) -> io::Result<()> {
+    let m = path.symlink_metadata()?;
+    if (m.dev(), m.ino(), m.nlink()) != (file.metadata()?.dev(), file.metadata()?.ino(), 1) {
+        return Err(deny("replaced"));
+    }
+    std::fs::remove_file(path)
+}
+pub fn empty(_file: &File, path: &Path) -> io::Result<bool> {
+    Ok(std::fs::read_dir(path)?.next().is_none())
 }

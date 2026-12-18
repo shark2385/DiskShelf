@@ -1,8 +1,9 @@
 [[permission]]
 identifier = "storage-analysis"
-description = "Read local storage metadata, control analysis jobs and prepare read-only plans. Only a native save dialog can select a new report file."
+description = "Read local storage metadata, control analysis jobs and review and confirm indexed changes. Only a native save dialog can select a new report file."
 commands.allow = [
-  "ui_ready", "volumes", "choose_folder", "temp_folder", "history", "query",
+  "prepare_changes", "commit_changes", "changes", "cancel_changes", "operation_progress", "reconcile", "cleanup_locations", "schedule", "set_schedule", "recycle_info", "open_recycle",
+  "ui_ready", "disk_weather", "save_weather_card", "volumes", "choose_folder", "temp_folder", "history", "query",
   "start", "control", "status", "duplicates", "plan", "reveal",
   "get_settings", "save_settings", "export_report", "logs", "apps", "open_apps"
 ]

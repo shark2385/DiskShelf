@@ -1,7 +1,7 @@
 [package]
 name = "diskshelf"
-version = "0.1.0-preview"
-description = "Offline Windows storage analysis and safe file planning"
+version = "1.0.2"
+description = "Local disk weather, storage analysis and reversible file management"
 authors = ["DiskShelf contributors"]
 edition = "2021"
 license = "MIT"
@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 ds_engine = { path = "../engine" }
-ds_safety = { path = "../safety", default-features = false }
+ds_safety = { path = "../safety", default-features = false, features = ["managed-operations"] }
 tempfile = "3"
 rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }

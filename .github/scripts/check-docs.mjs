@@ -5,7 +5,7 @@ import { dirname, resolve, sep } from 'node:path'
 const root = process.cwd()
 const documents = [
   'README.md', 'README.zh-CN.md', 'INSTALL.zh-CN.md', 'release-kit/KNOWN_ISSUES.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md',
-  'PRIVACY.md', 'ROADMAP.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'THIRD_PARTY_NOTICES.md', 'docs/cleanup-rule.md', 'docs/visual-assets.md',
+  'PRIVACY.md', 'ROADMAP.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'THIRD_PARTY_NOTICES.md', 'docs/cleanup-rule.md', 'docs/disk-weather.md', 'docs/visual-assets.md',
   ...['BUILD_REPORT', 'TEST_REPORT', 'SECURITY_AUDIT', 'GITHUB_PUBLISH_INFO', 'RELEASE_NOTES',
     'DOT_HANDOFF', 'RELEASE_CHECKLIST'].map(name => 'release-kit/' + name + '.md'),
 ]
@@ -31,7 +31,7 @@ for (const file of documents) {
 for (const file of ['LICENSE', 'THIRD_PARTY_LICENSES.txt', 'package-lock.json', 'engine/Cargo.lock', 'safety/Cargo.lock', 'src-tauri/Cargo.lock',
   '.github/workflows/ci.yml', '.github/workflows/release.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
   '.github/ISSUE_TEMPLATE/feature_request.yml', '.github/PULL_REQUEST_TEMPLATE.md',
-  'assets/branding/icon.ico', 'assets/branding/logo.svg', 'assets/showcase/hero.png', 'assets/showcase/social.png']) {
+  'assets/screenshots/weather-brief.png','assets/screenshots/weather-share.png','assets/screenshots/operation-review.png', 'assets/branding/icon.ico', 'assets/branding/logo.svg', 'assets/showcase/hero.png', 'assets/showcase/social.png']) {
   verify(resolve(file), 'distribution manifest')
 }
 const social = readFileSync('assets/showcase/social.png')

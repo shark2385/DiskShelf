@@ -1,3 +1,4 @@
+import { Weather } from './Weather'
 import { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -5,7 +6,6 @@ import {
   Copy,
   FileStack,
   FolderSearch,
-  HardDrive,
   History,
   Maximize2,
   RefreshCw,
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { api, type Entry, type UI, type View } from './model'
 import { TileMap, TypeList } from './Map'
-import { defaultQuery, color, leaf } from './format'
+import { defaultQuery, leaf } from './format'
 import { navigate, changeRoot } from './state'
 import { scanFolder } from './Shell'
 export function NoScan({ ui }: { ui: UI }) {
@@ -78,9 +78,6 @@ function Trends({ ui }: { ui: UI }) {
 export function Overview({ ui }: { ui: UI }) {
   const { root, snapshot: s, t, format, volumes, go, busy } = ui
   const v = volumes.find((v) => v.root === root)
-  const used = v ? v.total - v.free : s?.bytes || 0
-  const rate = v?.total ? (100 * used) / v.total : 0
-  const aligned = s && s.bytes > 0 && s.bytes === used
   const [items, setItems] = useState<Entry[]>([])
   const [stats, setStats] = useState(['—', '—', '—'])
   useEffect(() => {
@@ -172,91 +169,7 @@ export function Overview({ ui }: { ui: UI }) {
           )}
         </div>
       </div>
-      {root && (
-        <article className="capacity panel">
-          <div className="capacity-top">
-            <div className="drive-icon">
-              <HardDrive />
-            </div>
-            <div>
-              <h2>
-                {v
-                  ? ui.mask(v.label || t('Local disk', '本地磁盘')) + ' (' + leaf(root) + ')'
-                  : ui.mask(leaf(root))}
-              </h2>
-              <span>
-                {v?.fs || t('Folder scan', '文件夹扫描')}
-                {!v && s && (
-                  <>
-                    {' '}
-                    · {s.files.toLocaleString()} {t('files', '个文件')} · {s.dirs.toLocaleString()}{' '}
-                    {t('folders', '个文件夹')}
-                  </>
-                )}
-              </span>
-            </div>
-            <div className="spacer" />
-            {v && (
-              <div className="cap-amount">
-                <b>{format(used)}</b>{' '}
-                <span>
-                  {t('of', '/')} {format(v.total)} {t('used', '已用')}
-                </span>
-              </div>
-            )}
-            {!v && s && (
-              <div className="cap-amount">
-                <b>{format(s.bytes)}</b> {t('indexed', '已索引')}
-              </div>
-            )}
-          </div>
-          {v && (
-            <>
-              <div
-                className="capacity-bar"
-                role="meter"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(rate)}
-                aria-label={t('Used space', '已用空间')}
-              >
-                <div style={{ width: Math.min(100, Math.max(0, rate)) + '%' }}>
-                  {aligned
-                    ? s.types
-                        .slice(0, 6)
-                        .map((b) => (
-                          <i
-                            key={b.kind}
-                            style={{ width: (100 * b.bytes) / s.bytes + '%', background: color(b.kind) }}
-                          />
-                        ))
-                    : null}
-                  {aligned ? (
-                    <i style={{ flex: 1, background: color('other') }} />
-                  ) : (
-                    <i style={{ flex: 1, background: 'var(--accent)' }} />
-                  )}
-                </div>
-              </div>
-              <div className="cap-meta">
-                <span>
-                  {rate.toFixed(1)}% {t('used', '已使用')}
-                </span>
-                {s && (
-                  <span>
-                    {s.files.toLocaleString()} {t('files', '个文件')} · {s.dirs.toLocaleString()}{' '}
-                    {t('folders', '个文件夹')}
-                  </span>
-                )}
-                <div className="spacer" />
-                <span className={rate > 90 ? 'warn' : ''}>
-                  {format(v.free)} {t('free', '可用')}
-                </span>
-              </div>
-            </>
-          )}
-        </article>
-      )}
+      <Weather ui={ui} />
       {!s ? (
         <NoScan ui={ui} />
       ) : (
@@ -273,7 +186,15 @@ export function Overview({ ui }: { ui: UI }) {
           <div className="map-row">
             <article className="panel home-map">
               <div className="subhead">
-                <h2>{t('Space map', '空间分布')}</h2>
+                <h2>
+                  {t('Space map', '空间分布')}
+                  {!v && (
+                    <span className="wx-folder" title={ui.mask(root)}>
+                      {' '}
+                      · {ui.mask(leaf(root))}
+                    </span>
+                  )}
+                </h2>
                 <span className="subnote">
                   {format(s.bytes)} {t('indexed', '已索引')}
                 </span>

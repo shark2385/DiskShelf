@@ -1,4 +1,4 @@
-//! Shell integration is constrained to two explicit actions. No executable
+//! Shell integration is constrained to fixed actions. No executable
 //! path or arbitrary URL is ever supplied by the webview or registry.
 use diskshelf::Result;
 use serde::Serialize;
@@ -131,4 +131,33 @@ pub fn apps() -> Result<Vec<AppInfo>> {
     }
     apps.sort_by_cached_key(|a| a.name.to_lowercase());
     Ok(apps)
+}
+pub fn recycle_info() -> Result<[i64; 2]> {
+    use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: null requests all local drives and info has the documented size.
+    if unsafe { SHQueryRecycleBinW(ptr::null(), &mut info) } < 0 {
+        return Err("Recycle Bin unavailable".into());
+    }
+    Ok([info.i64NumItems, info.i64Size])
+}
+pub fn open_recycle() -> Result<()> {
+    // SAFETY: fixed Shell namespace. Windows owns the confirmation and selection.
+    let status = unsafe {
+        ShellExecuteW(
+            ptr::null_mut(),
+            ptr::null(),
+            windows_sys::w!("shell:RecycleBinFolder"),
+            ptr::null(),
+            ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if status as isize <= 32 {
+        return Err("Recycle Bin unavailable".into());
+    }
+    Ok(())
 }

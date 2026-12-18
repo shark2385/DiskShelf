@@ -1,9 +1,13 @@
 //! Platform-neutral IPC service. Only the desktop adapter can issue a grant
 //! after native volume discovery or a trusted system directory picker.
-//! No IPC command accepts a write path or performs a cleanup operation.
+//! The UI proposes indexed selections. Rust seals each checked batch before approval.
+mod actions;
+pub use actions::{Change, Outcome, Proposal, Request, Schedule};
 mod plans;
 mod report;
 mod store;
+mod weather;
+pub use weather::Weather;
 
 use ds_engine::{self as engine, Control, Duplicate, Page, Progress, Query, Snapshot, Volume};
 pub use plans::{Plan, PlanRequest};
@@ -37,12 +41,14 @@ pub struct Service {
     job: Mutex<Job>,
     // Prevent concurrent index changes during a streamed export.
     export: Mutex<()>,
+    actions: actions::Actions,
     // Only the most recent completed duplicate result is retained.
     duplicates: Mutex<Option<(String, Vec<Duplicate>)>>,
 }
 
 #[derive(Serialize, Debug)]
 pub struct Status {
+    pub sequence: u64,
     pub task: String,
     pub root: String,
     pub state: &'static str,
@@ -51,6 +57,7 @@ pub struct Status {
 }
 
 struct Job {
+    sequence: u64,
     task: String,
     root: String,
     state: &'static str,
@@ -62,6 +69,7 @@ struct Job {
 impl Default for Job {
     fn default() -> Self {
         Self {
+            sequence: 0,
             task: String::new(),
             root: String::new(),
             state: "idle",
@@ -85,6 +93,7 @@ impl Service {
         let store = store::Store::open(&folder.join("settings.sqlite3"))?;
         Ok(Self {
             index: folder.join("index.sqlite3"),
+            actions: actions::Actions::open(&folder)?,
             folder,
             store,
             temp,
@@ -106,6 +115,9 @@ impl Service {
     pub fn grant_folder(&self, path: &Path) -> Result<String> {
         check_local(path, true)?;
         let root = path.to_str().ok_or("Unsupported directory name")?;
+        if ds_safety::operations::has_vault(path) {
+            return Err("Protected recovery folder".into());
+        }
         self.store.remember(root)?;
         Ok(root.to_owned())
     }
@@ -122,6 +134,10 @@ impl Service {
         self.store.settings()
     }
     pub fn save_settings(&self, json: &str) -> Result<()> {
+        let _guard = self
+            .export
+            .try_lock()
+            .map_err(|_| "Operation in progress")?;
         self.store.save(json)
     }
     pub fn logs(&self) -> Result<Vec<Activity>> {
@@ -218,6 +234,7 @@ impl Service {
     pub fn status(&self) -> Result<Status> {
         let job = lock(&self.job)?;
         Ok(Status {
+            sequence: job.sequence,
             task: job.task.clone(),
             root: job.root.clone(),
             state: job.state,
@@ -268,6 +285,7 @@ impl Service {
         self.store.log(&root, &task, "running")?;
         let control = Control::default();
         *job = Job {
+            sequence: job.sequence.wrapping_add(1),
             task: task.clone(),
             root: root.clone(),
             state: "running",

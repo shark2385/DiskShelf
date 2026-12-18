@@ -1,3 +1,4 @@
+import { SelectionActions } from './Actions'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -286,8 +287,8 @@ export function Browser({ ui }: { ui: UI }) {
           {empty && (
             <p className="muted">
               {t(
-                'Empty directories save little space and may be needed by an app. Review only.',
-                '空文件夹通常不占明显空间，应用可能仍需要它们。此处仅供检查。',
+                'Empty directories save little space and may be needed by an app.',
+                '空文件夹通常不占明显空间，应用可能仍需要它们。',
               )}
             </p>
           )}
@@ -395,14 +396,16 @@ export function Browser({ ui }: { ui: UI }) {
                 <div className="selection-row">
                   {selection.length} {t('selected', '已选')}
                   <div className="spacer" />
-                  {(['organizer', 'migration', 'cleanup'] as const).map((v) => {
-                    const l = links.find((l) => l[0] === v)!
-                    return (
-                      <button key={v} className="btn" onClick={() => ui.go(v)}>
-                        {t(l[2], l[3])}
-                      </button>
-                    )
-                  })}
+                  <SelectionActions ui={ui} empty={empty} />
+                  {!empty &&
+                    (['organizer', 'migration', 'cleanup'] as const).map((v) => {
+                      const l = links.find((l) => l[0] === v)!
+                      return (
+                        <button key={v} className="btn" onClick={() => ui.go(v)}>
+                          {t(l[2], l[3])}
+                        </button>
+                      )
+                    })}
                   <button
                     className="btn icon"
                     aria-label={t('Clear selection', '清空选择')}
@@ -475,7 +478,7 @@ export function Browser({ ui }: { ui: UI }) {
                                 className="file-grid file-row"
                                 style={{ top: (i + start) * 48 }}
                               >
-                                {e.dir ? (
+                                {e.dir && !empty ? (
                                   <div />
                                 ) : (
                                   <input

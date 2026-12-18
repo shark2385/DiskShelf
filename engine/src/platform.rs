@@ -126,6 +126,7 @@ mod os {
             })
             .unwrap_or_default();
         Ok(vec![Volume {
+            identity: format!("posix-{}-{}", info.f_fsid, info.f_blocks),
             root: "/".into(),
             label: "/".into(),
             fs,
@@ -340,6 +341,8 @@ mod os {
                 continue;
             }
             let mut label = [0u16; 261];
+            let mut guid = [0u16; 64];
+            let mut serial = 0u32;
             let mut fs = [0u16; 261];
             let mut total = 0;
             let mut free = 0;
@@ -353,14 +356,27 @@ mod os {
                     drive.as_ptr(),
                     label.as_mut_ptr(),
                     label.len() as u32,
-                    null_mut(),
+                    &mut serial,
                     null_mut(),
                     null_mut(),
                     fs.as_mut_ptr(),
                     fs.len() as u32,
                 );
+                if GetVolumeNameForVolumeMountPointW(
+                    drive.as_ptr(),
+                    guid.as_mut_ptr(),
+                    guid.len() as u32,
+                ) == 0
+                {
+                    guid.fill(0);
+                }
             }
             result.push(Volume {
+                identity: if serial == 0 && guid[0] == 0 {
+                    String::new()
+                } else {
+                    format!("{}:{serial:08x}:{total}", decode(&guid))
+                },
                 root: decode(&drive),
                 label: decode(&label),
                 fs: decode(&fs),

@@ -1,6 +1,12 @@
 name: Windows Release Artifacts
 on:
   workflow_dispatch:
+    inputs:
+      windows_safety_reviewed:
+        description: 'Confirm native Windows checklist including NTFS, recovery and unattended operations has passed'
+        type: boolean
+        default: false
+        required: false
   push:
     tags: ['v*']
 
@@ -28,6 +34,9 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+(-preview(\.\d+)?)?$') { throw 'Expected x.y.z or x.y.z-preview' }
           if ((Get-Content src-tauri/Cargo.toml -Raw) -notmatch ('(?m)^version = "' + [regex]::Escape($version) + '"')) { throw 'Cargo/version mismatch' }
+          foreach ($crate in @('engine','safety')) {
+            if ((Get-Content "$crate/Cargo.toml" -Raw) -notmatch ('(?m)^version = "' + [regex]::Escape($version) + '"')) { throw "$crate version mismatch" }
+          }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag/version mismatch' }
           if ((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version -cne $version) { throw 'Tauri/version mismatch' }
           if ((Get-Content release-kit/RELEASE_NOTES.md -Raw) -notlike "*v$version*") { throw 'Missing release notes' }
@@ -36,6 +45,8 @@ jobs:
       - run: rustup default stable
       - run: npm ci --no-audit
       - name: Build unsigned x64 NSIS and WiX installers
+        env:
+          DISKSHELF_NATIVE_REVIEWED: ${{ inputs.windows_safety_reviewed && '1' || '0' }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path build-logs
@@ -57,7 +68,7 @@ jobs:
           }
           Copy-Item release-kit/RELEASE_NOTES.md,INSTALL.zh-CN.md,LICENSE,THIRD_PARTY_NOTICES.md,THIRD_PARTY_LICENSES.txt $out.FullName
           @("DiskShelf v$env:VERSION (Windows x64, unsigned)", "Commit $env:GITHUB_SHA",
-            "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
+            "Windows safety review confirmed: ${{ inputs.windows_safety_reviewed == true }}", "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
             Set-Content release-files/BUILD.txt -Encoding utf8NoBOM
           $hashes = Get-ChildItem release-files -File | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

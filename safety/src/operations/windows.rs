@@ -1,4 +1,4 @@
-//! Windows-only lab adapter. Never called from the Tauri command surface.
+//! Windows handle operations. Shell recycling is restricted to the lab.
 use super::deny;
 use crate::policy;
 use std::{
@@ -102,18 +102,29 @@ pub(super) fn check_owner(f: &File) -> io::Result<()> {
 }
 
 pub fn exclusive(path: &Path) -> io::Result<File> {
+    exclusive_item(path, false)
+}
+pub fn exclusive_item(path: &Path, dir: bool) -> io::Result<File> {
     let f = File::options()
         .access_mode(GENERIC_READ | DELETE)
-        .share_mode(0)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
+        .share_mode(if dir { FILE_SHARE_READ } else { 0 })
+        .custom_flags(
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL | FILE_FLAG_BACKUP_SEMANTICS,
+        )
         .open(path)?;
     policy::check_handle(&f, path).map_err(deny)?;
     check_owner(&f)?;
     let m = f.metadata()?;
     policy::safe_kind(&m).map_err(deny)?;
+    if m.is_dir() != dir {
+        return Err(deny("type changed"));
+    }
     if m.file_attributes() & (FILE_ATTRIBUTE_ENCRYPTED | FILE_ATTRIBUTE_SPARSE_FILE) != 0 {
         return Err(deny("unsupported file attributes"));
     }
+    Ok(f)
+}
+pub fn require_single_stream(f: &File) -> io::Result<()> {
     // No stripping of ADS (including Mark of the Web) during migration.
     let mut streams = [0u64; 256];
     // SAFETY: buffer is at least the size and alignment of FILE_STREAM_INFO.
@@ -132,7 +143,7 @@ pub fn exclusive(path: &Path) -> io::Result<File> {
             return Err(deny("alternate data streams"));
         }
     }
-    Ok(f)
+    Ok(())
 }
 
 pub fn create(path: &Path) -> io::Result<File> {
@@ -185,6 +196,7 @@ pub fn rename(f: &File, _from: &Path, to: &Path) -> io::Result<()> {
 /// Run only on an STA thread, after a private recovery copy is verified.
 /// The shell resolves a path rather than accepting the locked source handle.
 /// This gap explicitly prevents promotion of this adapter to the product.
+#[cfg(feature = "experimental-operations")]
 pub fn recycle(file: File, path: &Path) -> io::Result<()> {
     use windows::{
         core::PCWSTR,
@@ -224,4 +236,79 @@ pub fn recycle(file: File, path: &Path) -> io::Result<()> {
         }
     }
     Ok(())
+}
+pub fn dispose(file: File, path: &Path) -> io::Result<()> {
+    policy::identity(&file).map_err(deny)?;
+    policy::check_handle(&file, path).map_err(deny)?;
+    let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: the exclusive, verified handle names the quarantined object.
+    if unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileDispositionInfo,
+            (&info as *const FILE_DISPOSITION_INFO).cast(),
+            size_of::<FILE_DISPOSITION_INFO>() as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    drop(file);
+    if path.try_exists()? {
+        return Err(deny("pending deletion"));
+    }
+    Ok(())
+}
+pub fn empty(file: &File, _path: &Path) -> io::Result<bool> {
+    use windows_sys::Win32::Foundation::ERROR_NO_MORE_FILES;
+    let mut data = [0u64; 1024];
+    let mut class = FileIdBothDirectoryRestartInfo;
+    loop {
+        // SAFETY: data is eight-byte aligned. Check each offset before reading
+        // the fixed header. Do not open another, sharing-incompatible handle.
+        let ok = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                class,
+                data.as_mut_ptr().cast(),
+                size_of_val(&data) as u32,
+            )
+        };
+        if ok == 0 {
+            let e = io::Error::last_os_error();
+            return if e.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
+                Ok(true)
+            } else {
+                Err(e)
+            };
+        }
+        class = FileIdBothDirectoryInfo;
+        let mut offset = 0usize;
+        loop {
+            if !offset.is_multiple_of(8)
+                || offset + size_of::<FILE_ID_BOTH_DIR_INFO>() > size_of_val(&data)
+            {
+                return Err(deny("invalid directory entry"));
+            }
+            // SAFETY: validated size and alignment above. Only read one or two
+            // characters, both within the header including trailing padding.
+            unsafe {
+                let entry = &*data
+                    .as_ptr()
+                    .cast::<u8>()
+                    .add(offset)
+                    .cast::<FILE_ID_BOTH_DIR_INFO>();
+                let name = ptr::addr_of!(entry.FileName).cast::<u16>();
+                if !(entry.FileNameLength == 2 && *name == 46
+                    || entry.FileNameLength == 4 && *name == 46 && *name.add(1) == 46)
+                {
+                    return Ok(false);
+                }
+                if entry.NextEntryOffset == 0 {
+                    break;
+                }
+                offset += entry.NextEntryOffset as usize;
+            }
+        }
+    }
 }

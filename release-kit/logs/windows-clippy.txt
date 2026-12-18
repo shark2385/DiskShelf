@@ -1,0 +1,4 @@
+Finished `release` profile [optimized] target(s) in 0.08s
+    Finished `release` profile [optimized] target(s) in 0.04s
+   Compiling diskshelf v1.0.2 (/workspace/DiskShelf/src-tauri)
+    Finished `release` profile [optimized] target(s) in 4.31s

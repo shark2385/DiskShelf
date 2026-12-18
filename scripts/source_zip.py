@@ -77,7 +77,8 @@ def main():
                   "safety/src/operations/tests.rs", ".github/scripts/licenses.mjs",
                   "src-tauri/permissions/native.toml", "assets/demo/tour.gif", ".gitattributes",
                   "packaging/smoke-windows.ps1", "INSTALL.zh-CN.md", "packaging/preview.wxs",
-                  "packaging/setup.nsi", "src-tauri/examples/qa_bridge.rs", "tests/bridge.ts"]:
+                  "packaging/setup.nsi", "src-tauri/examples/qa_bridge.rs", "src/Weather.tsx", "src/weather.css",
+                  "src-tauri/src/weather.rs", "src-tauri/src/actions.rs", "safety/src/operations/managed.rs", "tests/bridge.ts"]:
             if not (root/p).is_file():
                 raise ValueError(f"Missing {p}")
         subprocess.run(["node", ".github/scripts/check-docs.mjs"], cwd=root, check=True)

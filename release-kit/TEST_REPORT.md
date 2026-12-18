@@ -1,35 +1,39 @@
-# v0.1.0-preview 测试报告
+# DiskShelf v1.0.2 测试报告
 
-## 已执行
+基线为 shark2385/DiskShelf 的 6a77008330e465d944ca1039b3edbe6035790994。实测平台为 Linux x86-64、Chromium 及 Wine 10。未运行 GitHub Windows Runner，未在 Windows 11 或 Windows 10 实机验收。以下计数按各套件最终一次完整运行统计，复测不重复计入。
 
-| 环境 | 检查 | 结果 |
+## 已执行的检查
+
+| 检查 | 结果 | 证据 |
 | --- | --- | --- |
-| Linux x64 | Rust fmt、Clippy，三个 crate，锁定依赖 | [43 项通过](logs/final-linux.txt)。引擎 14、隔离安全模块 21、桌面库及服务 8 |
-| Linux x64 | TypeScript、ESLint、Vitest、生产构建 | [8 项单元测试通过](logs/final-web.txt)，[构建通过](logs/last-build.txt) |
-| Chromium + Rust | Playwright，经进程管道调用真实 Service 及临时目录 | [8 项通过](logs/last-e2e.txt)。覆盖 14 个页面、890 × 620、两种语言、设置持久化、分页、树图、查重、暂停、继续、取消和历史更新 |
-| Windows GNU x64 交叉目标 | release Clippy、测试程序编译、Tauri 程序编译 | [Clippy 通过](logs/final-lint.txt)，已生成 PE32+ 程序 |
-| Wine 10 x64 | 执行 Windows 测试二进制 | [36 项通过，6 项失败](logs/final-wine.txt)。引擎 13/14、安全模块 16/21、服务及桌面库 7/7 |
-| Wine 10 x64 | 交叉包安装、校验、卸载 | [两种格式的离线部署检查通过](logs/last-install.txt)。未装 WebView2，正常打开主窗口未验证 |
-| 静态检查 | 两份工作流及脚本 | [actionlint 未报错](logs/check-workflows.txt)，PowerShell 7.4.19 解析了脚本和 Windows 步骤。未在 Windows 上执行 |
+| TypeScript、ESLint、Vitest、Vite | 类型与静态检查通过，8 项单元测试通过，生产前端构建完成 | [前端日志](logs/web.txt) |
+| Rust Linux | 引擎 14、安全层 22、服务单元 4、服务集成 15，共 55 项通过。三个 crate 的 fmt 与 Clippy 通过 | [Rust 日志](logs/linux.txt) |
+| Chromium 连接 Rust QA 进程 | 11 项通过。14 个页面最小窗口检查，中英文、搜索、树图、暂停取消、隔离恢复、重复副本、天气和 PNG 保存 | [端到端日志](logs/e2e.txt) · [中文截图复测](logs/zh-screenshot.txt) |
+| 跨文件系统 | 独立源目录到 /dev/shm，迁移 2 MiB 文件，撤销后逐字节比对源与保留副本 | [迁移日志](logs/migration.txt) |
+| 规模检查 | 100,000 文件，1,000 目录，6,400,000 逻辑字节，双线程，3.1939 秒，进程峰值 RSS 23,796 KiB。Linux tmpfs 调试构建，不代表 Windows 磁盘速度 | [测量](logs/stress.txt) |
+| Windows GNU x64 | 发布构建和 Clippy 通过，Tauri 内嵌生产前端 | [编译](logs/tauri.txt) · [Clippy](logs/windows-clippy.txt) |
+| Windows 测试程序在 Wine 执行 | **48 通过，6 失败**。详见下表 | [完整输出](logs/windows-tests-wine.txt) |
+| 安装器 | 解包与应用文件、WebView2Loader.dll 比对，Wine 受控安装、快捷方式、版本、卸载、缺 WebView2 负向启动检查 | [生命周期](logs/wine-install.txt) |
+| 依赖与工作流 | npm audit 报告 0 漏洞。573 条 npm 与 Windows Rust 依赖许可元数据检查通过。对 3,324 条本地 OSV 记录和 411 组依赖版本进行辅助匹配，未报告命中。actionlint 与 PowerShell 语法解析通过 | [依赖检查](logs/dependencies.txt) · [工作流](logs/workflows.txt) |
 
-Chromium 使用 [测试桥](../src-tauri/examples/qa_bridge.rs) 在专用临时目录内创建真实的稀疏文件、中文路径、同内容文件、CSV 和空目录。选择目录由测试桥提供，界面直接使用 Rust 扫描结果。没有向应用注入容量、统计或查重结果。测试桥不随程序分发。此路径无法验证原生窗口、文件选择器、Windows 设置、资源管理器和系统 WebView2。
+OSV 离线匹配不是实时 RustSec 审计。三个 Cargo.lock 的 cargo audit 仍需在 CI 运行。安装器没有 DiskShelf 数字签名。
 
-Linux 测试覆盖不可访问的目录、符号链接循环、硬链接、稀疏文件、长路径、重复样本碰撞、文件替换、空目录、取消回滚和报告禁止覆盖。新测试对比了中文文件的原始内容、修改时间、目录项数量以及 101 MB 文件长度。Windows 测试在 Wine 下还验证了隐藏属性、独占锁、混合分隔符查找和长路径。完整性测试只对测试数据负责。
+## 文件操作与异常恢复
 
-## 大目录实测
+使用独立临时目录。覆盖同名文件保留、预览后替换源文件、新硬链接、权限不足、取消后原件完整、目标冲突、用户保护路径、保留副本变化、空目录重新检查、中文文件名、批量重命名、自定义规则、真实跨设备校验和用户拒绝确认。隔离测试将已完成的记录置回 pending 后重新打开 SQLite 并核对位置，模拟日志提交中断。未模拟物理断电。隔离文件永久删除分支只在测试环境验证显式口令和确认。生产交付版锁定该入口。始终拒绝同名覆盖，没有执行破坏性覆盖测试。
 
-在 Linux tmpfs 中创建文件，每个 64 字节。两线程、调试构建。计时不含造文件，峰值为测试进程 RSS。结果不代表 Windows 磁盘速度或整个图形程序的内存。
+## 磁盘天气
 
-| 文件 | 目录 | 用时 | 峰值 KiB |
-| ---: | ---: | ---: | ---: |
-| 1,000 | 10 | 0.0379 s | 4,388 |
-| 10,000 | 100 | 0.4659 s | 9,560 |
-| 100,000 | 1,000 | 3.4935 s | 23,792 |
+- 真实系统卷读数和独立目录扫描同时显示。页面验证历史不足、简报、全部磁盘、每日回顾、动画开关和阈值持久化。测试发现快速变更设置会覆盖前次写入，已改为串行保存，重新加载验证通过。
+- 960 × 540 PNG 经过实际保存、读回比对和同名拒绝测试。产品使用系统另存为对话框，测试桥限制写入临时目录。
+- 算法测试使用确定性输入覆盖 7 种天气、五日前无预测、同盘符不同卷、模型断档、数据库重开、短时下降预警、恢复解除及非耗尽趋势。未在真实硬盘上积累五天数据，未验证长期预测误差。
 
-[原始记录](logs/measure-final.txt)中检查了文件数、字节数和零跳过。可用 cargo run --locked --manifest-path engine/Cargo.toml --example measure -- 100000 复测。
+## Wine 未通过的 6 项
 
-## 失败与未验证项
+| 用例 | 实际问题 |
+| --- | --- |
+| windows_junction_cannot_escape_or_loop | Wine 创建目录联接失败，未验证真实 NTFS 联接 |
+| destination_link_substituted_after_approval_is_rejected、directory_link_in_source_or_destination_is_rejected | 测试创建目录链接返回错误 50 |
+| changed_recovery_object_is_never_restored、verified_copy_quarantine_and_restore_leave_destination_intact、migration_verifies_bytes_and_undo_keeps_copy | 文件流检查返回错误 1，迁移被拒绝，未通过这些正向复制路径 |
 
-- Wine 的 cmd /C mklink /J 创建目录联接失败，未执行后续联接遍历断言。两个符号链接测试在准备阶段返回错误 50。三个只在实验特性中使用的恢复或移动测试返回错误 1。保留了全部失败日志和 Windows 测试断言。桌面依赖没有启用这些写操作。
-- 在没有 WebView2 的 Wine 中，普通 MSI 被 LaunchConditions 拦截。为单独验证安装器，NSIS 使用 /S /STAGEOFFLINE，缺依赖时退出码为 2。MSI 使用 /qn STAGEOFFLINE=1。分别核对程序、DLL、快捷方式、卸载注册和卸载后状态。测试时启动程序走缺依赖分支，得到退出码 2。未伪造已安装运行时，未验证 WebView2 下载、正常桌面启动和联网安装。
-- 需要实测 Windows 11 及 10 22H2、中文用户配置目录、多屏 DPI、NTFS 原生权限与联接、云占位符、可移动盘、磁盘满、SmartScreen、安装升级和完整卸载。详见 [验收清单](RELEASE_CHECKLIST.md)。
+没有删除失败用例或跳过安全检查。Windows 实机待办包括完整 WebView2 启动、交互式安装、升级和卸载、普通用户与 UAC、中文用户名、不同 DPI、真机跨卷和拔盘、NTFS 数据流与重解析点、定时清理、原生确认、回收站、进程崩溃恢复以及长期天气对照。见[验收清单](RELEASE_CHECKLIST.md)。

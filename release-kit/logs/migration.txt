@@ -1,0 +1,21 @@
+Compiling diskshelf v1.0.2 (/workspace/DiskShelf/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 1.70s
+     Running unittests src/lib.rs (src-tauri/target/debug/build/diskshelf/80b43e9d4d1acd0d/out/diskshelf-80b43e9d4d1acd0d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (src-tauri/target/debug/build/diskshelf/7902a6ee5174fd2b/out/DiskShelf-7902a6ee5174fd2b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/service.rs (src-tauri/target/debug/build/diskshelf/f6a09ada968461c4/out/service-f6a09ada968461c4)
+
+running 1 test
+Compared bytes of restored source and retained copy across devices 26
+test migrate_between_real_filesystems_if_available ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.21s

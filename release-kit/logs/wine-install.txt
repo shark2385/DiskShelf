@@ -1,36 +1,36 @@
-DiskShelf-0.1.0-preview-x64.msi:       Composite Document File V2 Document, Little Endian, Os: Windows, Version 5.0, MSI Installer, Code page: 1252, Title: Installation Database, Subject: DiskShelf 0.1.0-preview, Author: DiskShelf contributors, Keywords: Installer, Comments: This installer database contains the logic and data required to install DiskShelf., Template: x64;1033, Revision Number: {02F1E45D-450A-4C48-882B-3A66141966D9}, Create Time/Date: Fri Dec 18 02:07:20 2026, Last Saved Time/Date: Fri Dec 18 02:07:20 2026, Number of Pages: 500, Number of Words: 10, Name of Creating Application: msitools 0.106, Security: 2
-DiskShelf-0.1.0-preview-x64-Setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
+DiskShelf-1.0.2-x64.msi:       Composite Document File V2 Document, Little Endian, Os: Windows, Version 5.0, MSI Installer, Code page: 1252, Title: Installation Database, Subject: DiskShelf 1.0.2, Author: DiskShelf contributors, Keywords: Installer, Comments: This installer database contains the logic and data required to install DiskShelf., Template: x64;1033, Revision Number: {8022E6FA-F886-4DB0-97BA-05141182D267}, Create Time/Date: Fri Dec 18 10:03:29 2026, Last Saved Time/Date: Fri Dec 18 10:03:29 2026, Number of Pages: 500, Number of Words: 10, Name of Creating Application: msitools 0.106, Security: 2
+DiskShelf-1.0.2-x64-Setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
 
 7-Zip 25.01 (x64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
  64-bit locale=C.UTF-8 Threads:3 OPEN_MAX:16384, ASM
 
 Scanning the drive for archives:
-1 file, 5590836 bytes (5460 KiB)
+1 file, 5703736 bytes (5571 KiB)
 
-Testing archive: DiskShelf-0.1.0-preview-x64-Setup.exe
+Testing archive: DiskShelf-1.0.2-x64-Setup.exe
 --
-Path = DiskShelf-0.1.0-preview-x64-Setup.exe
+Path = DiskShelf-1.0.2-x64-Setup.exe
 Type = Nsis
-Physical Size = 5590836
+Physical Size = 5703736
 Method = LZMA:23
 Solid = +
 64-bit = +
-Headers Size = 27080
+Headers Size = 27064
 Embedded Stub Size = 115200
 SubType = NSIS-3 Unicode 64-bit BadCmd=13
 
 Everything is Ok
 
 Files: 8
-Size:       14479109
-Compressed: 5590836
-16aed3684ecb681f683fbdb093a1388cfeab6226db4765572a730c6805896ff4  nsis-content/DiskShelf.exe
+Size:       14951173
+Compressed: 5703736
+eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  nsis-content/DiskShelf.exe
 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  nsis-content/WebView2Loader.dll
 Programs/DiskShelf/DiskShelf.exe
 Programs/DiskShelf/WebView2Loader.dll
 Programs/DiskShelf/LICENSE.txt
 Programs/DiskShelf/THIRD_PARTY_LICENSES.txt
-16aed3684ecb681f683fbdb093a1388cfeab6226db4765572a730c6805896ff4  msi-content/Programs/DiskShelf/DiskShelf.exe
+eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  msi-content/Programs/DiskShelf/DiskShelf.exe
 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  msi-content/Programs/DiskShelf/WebView2Loader.dll
 Property	Value
 s72	l0
@@ -40,9 +40,9 @@ ARPPRODUCTICON	DiskShelf.ico
 MSIFASTINSTALL	1
 Manufacturer	DiskShelf contributors
 ProductLanguage	1033
-ProductCode	{B10B38CC-16F1-4A6C-A3AA-5A371F31C273}
+ProductCode	{D0253A97-D904-4CDF-8E94-45ADB36B0BB8}
 ProductName	DiskShelf
-ProductVersion	0.1.0
+ProductVersion	1.0.2
 Condition	Description
 s255	l255
 LaunchCondition	Condition
@@ -90,25 +90,25 @@ PublishProduct		6400
 InstallFinalize		6600
 Wine 10 x64 without WebView2. MSI prerequisite check
 msi returned 67
-Action ended 2:07:22: LaunchConditions. Return value 0.
+Action ended 10:05:48: LaunchConditions. Return value 0.
 NSIS staged install in offline mode. Missing runtime must return 2.
 nsis returned 2
-16aed3684ecb681f683fbdb093a1388cfeab6226db4765572a730c6805896ff4  <build-work>/winedrive/drive_c/users/<test-user>/AppData/Local/Programs/DiskShelf/DiskShelf.exe
-86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  <build-work>/winedrive/drive_c/users/<test-user>/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
+eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
+86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
 
 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskShelf
-    DisplayVersion    REG_SZ    0.1.0-preview
+    DisplayVersion    REG_SZ    1.0.2
 
 Smoke-test with runtime missing, expecting launch failure
 launch returned 2
 NSIS uninstall
 Verified installed files, shortcut and removal in Wine.
 MSI offline staging only. No WebView2 installed.
-16aed3684ecb681f683fbdb093a1388cfeab6226db4765572a730c6805896ff4  <build-work>/winedrive/drive_c/users/<test-user>/AppData/Local/Programs/DiskShelf/DiskShelf.exe
-86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  <build-work>/winedrive/drive_c/users/<test-user>/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
+eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
+86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
 
 HKEY_CURRENT_USER\Software\DiskShelf\Installer
-    MsiVersion    REG_SZ    0.1.0-preview
+    MsiVersion    REG_SZ    1.0.2
 
 MSI uninstall
 Verified staged MSI files, shortcut and removal in Wine.

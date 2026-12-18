@@ -1,0 +1,203 @@
+.work-dialog {
+  width: min(670px, 91vw);
+  max-height: 86vh;
+  padding: 24px;
+  background: linear-gradient(155deg, var(--tint), transparent 42%), var(--surface);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--line), var(--accent) 17%);
+  border-radius: 19px;
+  box-shadow: 0 28px 100px #0009;
+  overflow: auto;
+}
+.work-dialog::backdrop {
+  background: #060912a6;
+  backdrop-filter: blur(7px);
+}
+.work-heading,
+.work-report,
+.work-buttons,
+.work-bin,
+.work-timer h2,
+.work-change,
+.work-agree,
+.work-timer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.work-heading h2,
+.work-bin h2,
+.work-timer h2,
+.work-check h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.work-heading h2 {
+  font-size: 19px;
+}
+.work-heading .accent,
+.work-timer h2 svg,
+.work-bin > svg,
+.work-check > svg,
+.work-change > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.work-dialog p,
+.work-timer p,
+.work-bin span,
+.work-change span,
+.work-change small,
+.work-check span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.work-dialog p.warn,
+.work-dialog .danger,
+.work-change .danger,
+.work-change .warn {
+  color: var(--red);
+}
+.work-report {
+  margin-top: 18px;
+  justify-content: space-between;
+  background: var(--tint);
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: var(--accent);
+}
+.work-buttons {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.work-list {
+  max-height: 33vh;
+  overflow: auto;
+  margin: 15px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.work-list > div,
+.work-list p {
+  padding: 13px 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-list > div + div,
+.work-change + .work-change {
+  border-top: 1px solid var(--line);
+}
+.work-list small,
+.work-change small,
+.work-change span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.work-list em {
+  display: block;
+  margin-top: 8px;
+  font-style: normal;
+  color: var(--accent);
+}
+.work-list em svg {
+  vertical-align: middle;
+}
+.work-agree {
+  margin: 18px 0;
+  cursor: pointer;
+}
+.work-fields {
+  padding: 14px 0;
+}
+.work-fields label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.work-dialog input:not([type='checkbox']),
+.work-timer select,
+.selection-row select {
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.work-check {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  padding: 32px 10px;
+}
+.work-bin,
+.work-timer {
+  padding: 18px 20px;
+  margin: 16px 0;
+}
+.work-bin {
+  gap: 15px;
+}
+.work-change {
+  padding: 16px 18px;
+  gap: 15px;
+}
+.work-change > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.work-change > .work-status {
+  flex-shrink: 0;
+  text-align: right;
+  margin-left: auto;
+}
+.work-change .work-buttons {
+  margin-top: 8px;
+}
+.work-history .work-status > span {
+  color: var(--accent);
+}
+.work-timer p:last-child {
+  margin-bottom: 0;
+}
+.work-buttons.locations {
+  justify-content: flex-start;
+}
+.selection-row,
+.dp-summary,
+.dp-match-head {
+  flex-wrap: wrap;
+}
+@media (max-width: 1080px) {
+  .work-change,
+  .work-bin {
+    flex-wrap: wrap;
+  }
+  .selection-row .btn {
+    padding-inline: 7px;
+  }
+}
+.work-dialog > p,
+.work-timer p {
+  margin: 12px 0;
+  line-height: 1.65;
+}
+.work-dialog[open] {
+  animation: review-appear 0.14s ease-out;
+}
+@keyframes review-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-dialog[open] {
+    animation: none;
+  }
+}

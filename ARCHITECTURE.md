@@ -1,44 +1,22 @@
-# Architecture
+# DiskShelf v1.0.2 architecture
 
-DiskShelf is a Windows x64 desktop program with a local Tauri 2 process boundary. Rust owns the filesystem and persistent state. React renders query results and sends typed requests. There is no hosted service in the application.
+The React and TypeScript UI uses Zustand navigation and i18next. The main window has a narrow Tauri command allowlist and local CSP. The desktop adapter runs blocking work outside the WebView thread. It obtains grants from native pickers, the drive enumerator or known folders. The QA bridge is a separate example executable restricted to its own disposable input tree for mutation.
 
-```text
-React / TypeScript / Zustand / i18next
-       │ typed invoke calls
-Tauri desktop adapter ── Windows picker / Explorer / app settings
-       │
-       ├── Service ─────────── settings.sqlite3
-       ├── ds_engine ───────── index.sqlite3
-       └── ds_safety ───────── policy checks and preview rows
-```
+## Data paths
 
-## Process boundary
+- The engine enumerates local drives, walks folders with bounded worker queues and commits SQLite snapshots transactionally. A cancelled scan keeps the prior index. File identity, link counts, handle paths and modified times protect duplicate verification. Directory queries page through indexed results. The scanner excludes its own database directory and .DiskShelf-Vault.
+- The service separates scan data, settings and grants, change tickets, and [disk weather](docs/disk-weather.md). Weather is independent of index size. The UI refreshes after native operations, on visibility changes and while the app is running. Serial preference writes avoid overwriting an earlier change with stale state.
+- The daily forecast uses only observed free space, elapsed time and local thresholds. The share canvas receives a weather descriptor and rounded percentage for its text. The native save command validates the PNG header, size, dimensions, suffix and destination and publishes a sibling temporary file without replacement.
 
-- [The frontend contract](src/model.ts) describes the snake_case requests, progress, results and errors. The production adapter calls registered Tauri commands. The application has no simulated backend. Only Playwright connects to a separate test process that calls the real Rust service.
-- [The Windows adapter](src-tauri/src/desktop/mod.rs) owns native dialogs and registered commands. The local main window has a narrow set of window-control capabilities and a restrictive content security policy. There is no general-purpose process or file API exposed to the page.
-- [The service](src-tauri/src/lib.rs) persists known volumes and picker-granted roots. Queries and plans must reference authorized roots. Explorer requests must also match the current index. Installed application metadata comes from Windows uninstall records. The fixed Windows Apps settings page is the uninstall entry point. Estimated installation sizes can be absent or inaccurate.
-- The frontend uses Vite, Tailwind CSS, Lucide and a treemap layout from D3. The app requests bounded pages rather than transferring the full scan tree. Human-readable file sizes are presentation values. IPC sizes are bytes and times are Unix seconds.
+## File operation lifecycle
 
-## Scan and storage
+1. A client selects indexed paths. The service verifies scope and resolves the most recent index. The managed safety module checks policy, identity, owner and attributes, probes exclusive access and computes SHA-256 for files. Duplicate operations retain a separate verified copy.
+2. One pending proposal lives in the service. A token expires after five minutes and is consumed on use. The UI requires explicit review and the Windows adapter requires native confirmation. Privacy mode must be left before final UI approval.
+3. The service serializes changes against scans and exports. It locks the journal and commits a pending SQLite ticket before each mutation. The safety library checks protected roots again, pins ancestors on Windows, reopens the source and compares its fingerprint. Destination replacement is forbidden. A batch is interruptible between files and during streaming. Completed items remain separate transactions.
+4. Same-volume changes use a handle rename on Windows. Migration in a reviewed build checks streams and space, creates a new sibling .part file, syncs it, verifies SHA-256, publishes it without replacing a destination and rechecks the source before moving it to quarantine. Restore preserves the destination copy. Interruption can leave a partial file or a second verified copy for manual review.
+5. The recovery database holds the original and held names, copy path, fingerprint, status, error and observed change in free space. The JSONL journal records checkpoints. Recovery center can recheck pending records on demand. Ambiguity requires manual inspection. A missing file is never inferred to have been successfully deleted.
+6. Recovery uses the saved ticket and a fresh fingerprint. An independent permanent-delete branch requires an isolated regular file, a typed DELETE and a separate native warning. It rejects migration backups. The shipped cross-build disables this branch, system Temp mutations, unattended cleanup and migration. Shell recycling by path stays experimental. Recycle Bin management is delegated to Windows.
 
-1. The service starts one scan or duplicate job at a time on a worker thread. The interface reads progress and sends pause, resume or cancel requests. A cancel request waits for worker acknowledgement before the service accepts a replacement job.
-2. [The scanner](engine/src/scan.rs) uses 1–8 workers and bounded channels. When the directory queue fills, a worker descends locally. Entries flow to a single transaction. A depth-first aggregate pass computes directory totals. Links, exclusions, inaccessible entries and offline placeholders can make the result partial.
-3. [The platform layer](engine/src/platform.rs) inspects Windows handles for physical identity, link count, length and allocated size. Each physical file contributes once per root. Sparse and compressed files may occupy fewer bytes. Unknown allocation stays unknown. Folder, volume and file totals answer different questions.
-4. [The schema](engine/src/schema.sql) separates the latest indexed paths from historical totals and type buckets. The scan transaction replaces a root only on commit. A rollback preserves the prior completed scan. A new scan traverses the tree again. Cached digests alone never establish equality.
-5. [Duplicate verification](engine/src/duplicates.rs) groups equal nonzero lengths, samples the start and end, hashes complete candidates in 128 KiB chunks and checks matching bytes. Multiple hard links, changed files and unverifiable identities are excluded. Large candidate sets can require scanning a smaller folder. Only the latest completed duplicate result is held in memory.
+## Trust and limits
 
-SQLite migrations use `PRAGMA user_version`. New databases receive the initial schema in a transaction. Newer unsupported versions are rejected. When changing persistent state, add an explicit migration and tests covering upgrades, failure rollback and refusal to downgrade. [Settings, capacity and journal records](src-tauri/src/store.rs) use a separate database so a long scan transaction does not hold the settings writer.
-
-## Plans and reports
-
-[Plan requests](src-tauri/src/plans.rs) resolve selected paths against the index. Up to 2,000 explicitly selected files can be previewed as a batch. Full-scan previews are paged. Existing destinations and colliding destinations within the same batch are checked. A paged preview cannot certify uniqueness across every page or reserve free space.
-
-[The policy layer](safety/src/policy.rs) checks path syntax, ancestors, protected paths, links and file identity. The cleanup rule `temp_expired` uses the Windows Local AppData known folder's direct Temp children. It considers regular unprotected `.tmp` files at least seven days old by modification time. There is no browser, operating-system or registry cleanup rule. Organization by year or month uses UTC modification time.
-
-A plan row describes an option, risk and reason. It grants no authority to act. The desktop dependency disables experimental operations, and no destructive IPC command is registered. Experiments in the safety crate must be tested separately on disposable files. See [the release gate](release-kit/RELEASE_CHECKLIST.md).
-
-[Report export](src-tauri/src/report.rs) streams the completed index into a temporary sibling of a user-selected filename. It escapes spreadsheet-sensitive text in CSV, flushes data and refuses to replace an existing file. The report can include private paths even with display masking enabled.
-
-## Reproduction
-
-The project has three standalone Rust crates with independent locks. The desktop crate depends on both local libraries by path. Test the safety crate with all features in isolation. Production packaging uses default features. [Development commands](CONTRIBUTING.md) and the [CI workflow](.github/workflows/ci.yml) describe the checks. [Build reporting](release-kit/BUILD_REPORT.md) distinguishes cross-target checking from a native Windows run.
+The database belongs to the current Windows account and is neither encrypted nor authenticated against a hostile local process acting as the same user. Keep backups separate. No claim of atomicity across volumes, guaranteed rollback after power failure, preservation of all Windows metadata on copied files, or support for changing protected system files. See the [safety review](release-kit/SECURITY_AUDIT.md).

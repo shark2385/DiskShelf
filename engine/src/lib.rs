@@ -23,13 +23,17 @@ macro_rules! model {
     }
 }
 
-model!(Volume {
-    root: String,
-    label: String,
-    total: u64,
-    free: u64,
-    fs: String
-});
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Volume {
+    pub root: String,
+    pub label: String,
+    pub total: u64,
+    pub free: u64,
+    pub fs: String,
+    // Keep volume identity out of IPC, logs and shared cards.
+    #[serde(skip)]
+    pub identity: String,
+}
 model!(Entry {path:String,name:String,kind:String,dir:bool,bytes:u64,allocated:Option<u64>,modified:u64,created:u64,files:u64,dirs:u64});
 model!(Bucket {
     kind: String,
@@ -155,4 +159,18 @@ pub fn visit(
         visitor(row.map_err(|e| e.to_string())?)?;
     }
     Ok(())
+}
+/// Require the very same physical file, length and high-resolution write time
+/// seen by the scan. A reused path alone is never sufficient.
+pub fn verify_index(db: &Path, root: &Path, path: &Path) -> Result<(), String> {
+    let (file, meta) = platform::open(path).map_err(|e| e.to_string())?;
+    let con = db::connect(db).map_err(error)?;
+    let ok:bool=con.query_row("SELECT EXISTS(SELECT 1 FROM entries WHERE scope=(SELECT id FROM roots WHERE path=?1) AND path=?2 AND links=1 AND identity=?3 AND stamp=?4)",
+        rusqlite::params![root.to_str(),path.to_str(),meta.id,meta.stamp], |r|r.get(0)).map_err(|e|e.to_string())?;
+    drop(file);
+    if ok {
+        Ok(())
+    } else {
+        Err("File changed or linked. Rescan first.".into())
+    }
 }

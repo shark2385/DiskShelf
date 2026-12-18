@@ -1,3 +1,4 @@
+import { ActionDialog } from './Actions'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
@@ -183,6 +184,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
   }, [message, until])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.work-dialog[open]')) return
       if (e.key === 'Escape') show(false)
       if (!e.ctrlKey || e.altKey) return
       const k = e.key.toLowerCase()
@@ -213,9 +215,6 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
       >
         <Icon />
         <span>{t(en, cn)}</span>
-        {['organizer', 'cleanup', 'migration', 'recovery'].includes(key) && (
-          <small className="preview-tag">{t('Preview', '预览')}</small>
-        )}
         {key === 'tasks' && busy && <span className="dot" />}
       </button>
     ))
@@ -343,7 +342,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           </>
         )}
         <span className="divider" />
-        v0.1.0-preview
+        v1.0.2
       </footer>
       {message && (
         <button className="toast" role="status" onClick={() => useNav.setState({ message: '' })}>
@@ -351,6 +350,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           <X size={14} />
         </button>
       )}
+      <ActionDialog ui={ui} />
       {palette && <Palette ui={ui} close={() => show(false)} />}
     </div>
   )

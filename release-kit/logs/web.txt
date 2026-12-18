@@ -1,0 +1,34 @@
+> diskshelf@1.0.2 typecheck
+> tsc --noEmit
+
+
+> diskshelf@1.0.2 lint
+> eslint src tests
+
+
+> diskshelf@1.0.2 test
+> vitest run src
+
+
+ RUN  v4.1.12 /workspace/DiskShelf
+
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  10:00:45
+   Duration  324ms (transform 56ms, setup 0ms, import 85ms, tests 11ms, environment 0ms)
+
+
+> diskshelf@1.0.2 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1700 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       0.44 kB │ gzip:   0.30 kB
+dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2   48.37 kB
+dist/assets/index-C3iEE5Z8.css                       50.70 kB │ gzip:  11.88 kB
+dist/assets/index-DMLO5GP9.js                       430.34 kB │ gzip: 139.15 kB
+✓ built in 4.15s

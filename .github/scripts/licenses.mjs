@@ -34,8 +34,8 @@ for (const crate of ['engine', 'safety', 'src-tauri']) {
   if (crate === 'src-tauri') {
     const safety = metadata.packages.find(pkg => pkg.name === 'ds_safety')
     const node = metadata.resolve.nodes.find(node => node.id === safety?.id)
-    if (!node || node.features.includes('experimental-operations')) {
-      throw new Error('The desktop build must use the preview-only safety module')
+    if (!node || !node.features.includes('managed-operations') || node.features.includes('experimental-operations')) {
+      throw new Error('The desktop build must use the managed safety module without experimental adapters')
     }
   }
   for (const pkg of metadata.packages) check(pkg.id, pkg.license)

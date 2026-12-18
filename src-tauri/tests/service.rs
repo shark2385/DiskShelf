@@ -253,3 +253,309 @@ fn empty_folder_filter_checks_protection_and_current_contents() {
     assert_eq!(page.total, 1);
     assert_eq!(page.items[0].name, "show");
 }
+impl Sandbox {
+    fn request(&self, mode: &str, names: &[&str]) -> diskshelf::Request {
+        diskshelf::Request {
+            mode: mode.into(),
+            root: self.root.clone(),
+            paths: names
+                .iter()
+                .map(|n| self.file(n).display().to_string())
+                .collect(),
+            ..Default::default()
+        }
+    }
+    fn commit(&self, r: diskshelf::Request) -> diskshelf::Outcome {
+        let p = self.service.prepare_changes(r).unwrap();
+        assert!(p.blocked.is_empty(), "{:?}", p.blocked);
+        self.service
+            .commit_changes(p.token, "DELETE", |_, _, _| true)
+            .unwrap()
+    }
+    fn undo(&self, id: i64) -> diskshelf::Outcome {
+        let mut r = self.request("restore", &[]);
+        r.id = id;
+        self.commit(r)
+    }
+    fn write_owned(&self, name: &str, data: &[u8]) {
+        let p = self.file(name);
+        fs::write(&p, data).unwrap();
+        #[cfg(windows)]
+        if std::env::var_os("GITHUB_ACTIONS").is_some() {
+            assert!(std::process::Command::new("takeown.exe")
+                .arg("/F")
+                .arg(&p)
+                .status()
+                .unwrap()
+                .success());
+        }
+    }
+}
+#[test]
+fn quarantine_restore_restart_conflict_and_explicit_purge() {
+    let c = Sandbox::new();
+    c.write_owned("原稿.txt", b"important");
+    c.task("scan");
+    let req = || c.request("quarantine", &["原稿.txt"]);
+    let p = c.service.prepare_changes(req()).unwrap();
+    assert_eq!(p.items.len(), 1, "{:?}", p.blocked);
+    assert!(c
+        .service
+        .commit_changes(p.token, "", |_, _, _| false)
+        .is_err());
+    assert!(c
+        .service
+        .commit_changes(p.token, "", |_, _, _| true)
+        .is_err());
+    assert!(c.file("原稿.txt").exists());
+    let result = c.commit(req());
+    assert_eq!(result.done, 1, "{:?}", result.errors);
+    let row = c.service.changes(0).unwrap().remove(0);
+    assert_eq!(fs::read(&row.held).unwrap(), b"important");
+    c.task("scan");
+    assert_eq!(c.service.history(&c.root).unwrap()[0].snapshot.files, 0);
+    let db = rusqlite::Connection::open(c.base.path().join("data/changes.sqlite3")).unwrap();
+    db.execute("UPDATE changes SET status='pending'", [])
+        .unwrap();
+    let restarted = Service::new(c.base.path().join("data"), None).unwrap();
+    assert_eq!(restarted.reconcile().unwrap(), 1);
+    fs::write(&row.source, b"new").unwrap();
+    assert_eq!(c.undo(row.id).done, 0);
+    assert_eq!(fs::read(&row.source).unwrap(), b"new");
+    fs::rename(&row.source, c.file("conflict")).unwrap();
+    assert_eq!(c.undo(row.id).done, 1);
+    assert_eq!(fs::read(&row.source).unwrap(), b"important");
+    c.task("scan");
+    assert_eq!(c.commit(req()).done, 1);
+    let mut r = c.request("purge", &[]);
+    r.id = c.service.changes(0).unwrap()[0].id;
+    let p = c
+        .service
+        .prepare_changes(c.request_for_id("purge", r.id))
+        .unwrap();
+    assert!(c
+        .service
+        .commit_changes(p.token, "", |_, _, _| true)
+        .is_err());
+    assert!(row.held.exists());
+    let o = c.commit(r);
+    assert_eq!(o.done, 1, "{:?}", o.errors);
+    assert!(!row.held.exists());
+    assert_eq!(fs::read(c.file("conflict")).unwrap(), b"new");
+}
+impl Sandbox {
+    fn request_for_id(&self, mode: &str, id: i64) -> diskshelf::Request {
+        let mut r = self.request(mode, &[]);
+        r.id = id;
+        r
+    }
+}
+#[test]
+fn rename_rules_batch_conflicts_and_protection() {
+    let c = Sandbox::new();
+    for name in ["x.txt", "y.txt"] {
+        c.write_owned(name, name.as_bytes());
+    }
+    c.task("scan");
+    let rename = || {
+        let mut r = c.request("rename", &["x.txt", "y.txt"]);
+        r.pattern = "项目-{n}-{name}".into();
+        r
+    };
+    let p = c.service.prepare_changes(rename()).unwrap();
+    assert_eq!(p.items.len(), 2, "{:?}", p.blocked);
+    fs::write(c.file("项目-001-x.txt"), b"never replace").unwrap();
+    let o = c
+        .service
+        .commit_changes(p.token, "", |_, _, _| true)
+        .unwrap();
+    assert_eq!(o.done, 1, "{:?}", o.errors);
+    assert_eq!(
+        fs::read(c.file("项目-001-x.txt")).unwrap(),
+        b"never replace"
+    );
+    assert_eq!(fs::read(c.file("项目-002-y.txt")).unwrap(), b"y.txt");
+    let mut r = c.request("custom", &["x.txt"]);
+    r.pattern = "Notes".into();
+    r.group = "txt".into();
+    assert_eq!(c.commit(r).done, 1);
+    assert_eq!(fs::read(c.file("Notes/x.txt")).unwrap(), b"x.txt");
+    c.task("scan");
+    let name = Path::new("Notes").join("x.txt");
+    let p = c
+        .service
+        .prepare_changes(c.request("quarantine", &[name.to_str().unwrap()]))
+        .unwrap();
+    c.service
+        .save_settings(&serde_json::json!({"protected":[c.file("Notes")]}).to_string())
+        .unwrap();
+    assert_eq!(
+        c.service
+            .commit_changes(p.token, "", |_, _, _| true)
+            .unwrap()
+            .done,
+        0
+    );
+    assert!(c.file("Notes/x.txt").exists());
+}
+#[test]
+fn duplicates_recheck_retained_copy_and_empty_directory() {
+    let c = Sandbox::new();
+    for n in ["a", "b"] {
+        c.write_owned(n, b"equal")
+    }
+    fs::create_dir(c.file("empty")).unwrap();
+    #[cfg(windows)]
+    if std::env::var_os("GITHUB_ACTIONS").is_some() {
+        assert!(std::process::Command::new("takeown.exe")
+            .arg("/F")
+            .arg(c.file("empty"))
+            .status()
+            .unwrap()
+            .success());
+    }
+    c.task("scan");
+    c.task("duplicates");
+    let mut r = c.request("duplicate", &["b"]);
+    r.keep = c.file("a").display().to_string();
+    let p = c.service.prepare_changes(r).unwrap();
+    assert_eq!(p.items.len(), 1, "{:?}", p.blocked);
+    fs::write(c.file("a"), b"other").unwrap();
+    assert_eq!(
+        c.service
+            .commit_changes(p.token, "", |_, _, _| true)
+            .unwrap()
+            .done,
+        0
+    );
+    assert!(c.file("b").exists());
+    let result = c.commit(c.request("empty", &["empty"]));
+    assert_eq!(result.done, 1, "{:?}", result.errors);
+    assert!(!c.file("empty").exists());
+    assert_eq!(c.undo(c.service.changes(0).unwrap()[0].id).done, 1);
+    assert!(c.file("empty").is_dir());
+}
+#[test]
+fn migration_verifies_bytes_and_undo_keeps_copy() {
+    let c = Sandbox::new();
+    c.write_owned("source.txt", b"checksum");
+    let output = c.base.path().join("target");
+    fs::create_dir(&output).unwrap();
+    c.task("scan");
+    let mut r = c.request("migrate", &["source.txt"]);
+    r.target = Some(c.service.grant_folder(&output).unwrap());
+    let o = c.commit(r);
+    assert_eq!(o.done, 1, "{:?}", o.errors);
+    assert_eq!(fs::read(output.join("source.txt")).unwrap(), b"checksum");
+    assert_eq!(c.undo(c.service.changes(0).unwrap()[0].id).done, 1);
+    assert_eq!(
+        fs::read(output.join("source.txt")).unwrap(),
+        fs::read(c.file("source.txt")).unwrap()
+    );
+}
+#[test]
+fn scheduler_is_persistent_and_rejects_unsafe_auto_roots() {
+    let c = Sandbox::new();
+    let mut s = diskshelf::Schedule {
+        root: c.root.clone(),
+        minutes: 60,
+        cleanup: true,
+        next: 0,
+    };
+    assert!(c.service.set_schedule(s.clone()).is_err());
+    s.cleanup = false;
+    c.service.set_schedule(s).unwrap();
+    assert!(c.service.schedule().unwrap().next > 0);
+    let db = rusqlite::Connection::open(c.base.path().join("data/changes.sqlite3")).unwrap();
+    db.execute("UPDATE timer SET json=json_set(json,'$.next',0)", [])
+        .unwrap();
+    c.service.tick_with_policy(false).unwrap();
+    c.wait_for("done");
+    assert_eq!(c.service.history(&c.root).unwrap().len(), 1);
+}
+#[test]
+fn explicit_moves_reject_protected_paths_links_and_changed_files() {
+    let c = Sandbox::new();
+    let output = c.base.path().join("target");
+    fs::create_dir(&output).unwrap();
+    for n in ["a.txt", "b.txt", "c.txt"] {
+        c.write_owned(n, n.as_bytes());
+    }
+    c.task("scan");
+    let mut r = c.request("move", &["a.txt", "b.txt", "c.txt"]);
+    r.target = Some(c.service.grant_folder(&output).unwrap());
+    let p = c.service.prepare_changes(r).unwrap();
+    assert_eq!(p.items.len(), 3, "{:?}", p.blocked);
+    fs::hard_link(c.file("a.txt"), c.file("linked")).unwrap();
+    fs::write(c.file("b.txt"), b"edited").unwrap();
+    let result = c
+        .service
+        .commit_changes(p.token, "", |_, _, _| true)
+        .unwrap();
+    assert_eq!(result.done, 1, "{:?}", result.errors);
+    assert_eq!(fs::read(c.file("a.txt")).unwrap(), b"a.txt");
+    assert_eq!(fs::read(c.file("b.txt")).unwrap(), b"edited");
+    assert_eq!(fs::read(output.join("c.txt")).unwrap(), b"c.txt");
+    let id = c
+        .service
+        .changes(0)
+        .unwrap()
+        .into_iter()
+        .find(|r| r.status == "held")
+        .unwrap()
+        .id;
+    assert_eq!(c.undo(id).done, 1);
+    assert_eq!(fs::read(c.file("c.txt")).unwrap(), b"c.txt");
+}
+#[test]
+fn cancelled_batch_and_invalid_template_never_modify_files() {
+    let c = Sandbox::new();
+    c.write_owned("a.txt", b"abc");
+    c.task("scan");
+    let mut r = c.request("rename", &["a.txt"]);
+    r.pattern = "../unsafe".into();
+    assert!(c.service.prepare_changes(r).unwrap().items.is_empty());
+    let p = c
+        .service
+        .prepare_changes(c.request("quarantine", &["a.txt"]))
+        .unwrap();
+    c.service.cancel_changes();
+    assert_eq!(
+        c.service
+            .commit_changes(p.token, "", |_, _, _| true)
+            .unwrap()
+            .done,
+        0
+    );
+    assert_eq!(fs::read(c.file("a.txt")).unwrap(), b"abc");
+}
+#[test]
+#[cfg(target_os = "linux")]
+fn migrate_between_real_filesystems_if_available() {
+    use std::os::unix::fs::MetadataExt;
+    let c = Sandbox::new();
+    let Ok(shm) = fs::metadata("/dev/shm") else {
+        return;
+    };
+    if shm.dev() == fs::metadata(&c.root).unwrap().dev() {
+        return;
+    }
+    let output = tempfile::tempdir_in("/dev/shm").unwrap();
+    let content = vec![42u8; 2 * 1024 * 1024];
+    c.write_owned("独立目录.txt", &content);
+    c.task("scan");
+    let mut r = c.request("migrate", &["独立目录.txt"]);
+    r.target = Some(c.service.grant_folder(output.path()).unwrap());
+    let o = c.commit(r);
+    assert_eq!(o.done, 1, "{:?}", o.errors);
+    let dest = output.path().join("独立目录.txt");
+    assert_eq!(fs::read(&dest).unwrap(), content);
+    let id = c.service.changes(0).unwrap()[0].id;
+    assert_eq!(c.undo(id).done, 1);
+    assert_eq!(fs::read(c.file("独立目录.txt")).unwrap(), content);
+    assert_eq!(fs::read(&dest).unwrap(), content);
+    println!(
+        "Compared bytes of restored source and retained copy across devices {}",
+        shm.dev()
+    );
+}

@@ -31,8 +31,8 @@ Countersignatures:
 	Issuer: /C=US/ST=Washington/L=Redmond/O=Microsoft Corporation/CN=Microsoft Time-Stamp PCA 2010
 	Serial: 330000022241D2F6AAFFC8B5FF000100000222
 
-CAfile: msroot.pem
-TSA's certificates file: msroot.pem
+CAfile: ../scratch/msroot.pem
+TSA's certificates file: ../scratch/msroot.pem
 
 Timestamp verified using:
 	------------------
@@ -103,8 +103,8 @@ Signature verification: ok
 Signature Index: 1
 
 Message digest algorithm  : SHA256
-Current message digest    : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A1140A7A43D897F0000:error:10800075:PKCS7 routines:PKCS7_verify:certificate verify error:../crypto/pkcs7/pk7_smime.c:298:Verify error: self-signed certificate
-6162EB17D6
+Current message digest    : C2A11708E5479F45336BB0B7998422D640D7FB533C7F0000:error:10800075:PKCS7 routines:PKCS7_verify:certificate verify error:../crypto/pkcs7/pk7_smime.c:298:Verify error: self-signed certificate
+9478EBC56C7C6857418A116162EB17D6
 Calculated message digest : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A116162EB17D6
 
 Signer's certificate:
@@ -125,8 +125,8 @@ Authenticated attributes:
 	Message digest: C4B7CE79BCF95A3CCBE7A98F32FCCB0183585E6CD526A4BA1F5185220C7416E5
 	Text description: MSEDGE_appguid={F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}&appname=Microsoft%20Edge%20Webview2%20Runtime&needsadmin=prefers_EGDESM_
 
-CAfile: msroot.pem
-TSA's certificates file: msroot.pem
+CAfile: ../scratch/msroot.pem
+TSA's certificates file: ../scratch/msroot.pem
 
 Timestamp is not available
 

@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "diskshelf"
-version = "0.1.0-preview"
+version = "1.0.2"
 dependencies = [
  "ds_engine",
  "ds_safety",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "ds_engine"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -685,9 +685,12 @@ dependencies = [
 
 [[package]]
 name = "ds_safety"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
+ "rustix",
  "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "time",
  "windows-sys 0.61.2",
 ]
