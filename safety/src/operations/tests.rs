@@ -3,7 +3,6 @@ use crate::tests::sandbox;
 
 const DATA: &[u8] = b"authorized contents";
 
-
 #[cfg(windows)]
 fn own_fixture(file: &Path) {
     // An elevated runner may create files owned by Administrators instead
