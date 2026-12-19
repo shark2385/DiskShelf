@@ -2,7 +2,7 @@
 <h1 align="center">DiskShelf</h1>
 <p align="center">See what fills your drives, spot changes early, and organize files with a preview before anything moves.</p>
 <p align="center"><strong>Windows x64</strong> · <strong>Local-first</strong> · <strong>MIT licensed</strong></p>
-<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases">Download for Windows</a></strong> · <a href="#quick-start">Quick start</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases/download/v1.0.3/DiskShelf-1.0.3-x64-Setup.exe">Download Setup.exe for Windows x64</a></strong> · <a href="https://github.com/shark2385/DiskShelf/releases/tag/v1.0.3">MSI and checksums</a> · <a href="#quick-start">Quick start</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 ![DiskShelf home with Disk Weather and the storage treemap](assets/screenshots/scan-preview.png)
 
@@ -20,7 +20,7 @@
 
 ## Install on Windows
 
-1. Open [GitHub Releases](https://github.com/shark2385/DiskShelf/releases) and download **Setup.exe** for Windows x64. Choose MSI instead only if you already have Microsoft Edge WebView2 Runtime. Install one format, not both.
+1. Open the [v1.0.3 release](https://github.com/shark2385/DiskShelf/releases/tag/v1.0.3) and download **Setup.exe** for Windows x64. Choose MSI instead only if you already have Microsoft Edge WebView2 Runtime. Install one format, not both.
 2. Optionally verify the installer against the `SHA256SUMS.txt` file from the same release. In PowerShell, run `Get-FileHash .\DiskShelf-*-x64-Setup.exe -Algorithm SHA256` from your download folder and compare the hash for the exact file.
 3. Run the installer, then open **DiskShelf** from the Start menu. Setup can fetch WebView2 if it is missing. If Windows flags the unsigned installer, keep system protections enabled.
 4. To uninstall, open **Settings → Apps → Installed apps**. Restore anything you need from quarantine beforehand, and keep a separate backup of important files.
