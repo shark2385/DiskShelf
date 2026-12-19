@@ -281,10 +281,15 @@ impl Sandbox {
         let p = self.file(name);
         fs::write(&p, data).unwrap();
         #[cfg(windows)]
+        Self::own_fixture(&p);
+    }
+
+    #[cfg(windows)]
+    fn own_fixture(path: &Path) {
         if std::env::var_os("GITHUB_ACTIONS").is_some() {
             assert!(std::process::Command::new("takeown.exe")
                 .arg("/F")
-                .arg(&p)
+                .arg(path)
                 .status()
                 .unwrap()
                 .success());
@@ -610,6 +615,12 @@ fn migration_finalization_requires_separate_grant_and_valid_target() {
     let mut r = c.request("migrate", &["ok.txt", "conflict.txt"]);
     r.target = Some(c.service.grant_folder(&dest).unwrap());
     assert_eq!(c.commit(r).done, 2);
+    // The elevated Windows runner may give newly created copies the group
+    // owner. Use individually owned fixtures without changing the guard.
+    #[cfg(windows)]
+    for name in ["ok.txt", "conflict.txt"] {
+        Sandbox::own_fixture(&dest.join(name));
+    }
     let db = rusqlite::Connection::open(c.base.path().join("data/changes.sqlite3")).unwrap();
     db.execute("UPDATE changes SET status='pending'", [])
         .unwrap();
