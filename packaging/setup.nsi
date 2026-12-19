@@ -4,13 +4,13 @@ Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 Name "DiskShelf"
-OutFile "DiskShelf-1.0.2-x64-Setup.exe"
+OutFile "DiskShelf-1.0.3-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\DiskShelf"
 SetCompressor /SOLID lzma
-VIProductVersion "1.0.2.0"
+VIProductVersion "1.0.3.0"
 VIAddVersionKey "ProductName" "DiskShelf"
-VIAddVersionKey "ProductVersion" "1.0.2"
-VIAddVersionKey "FileVersion" "1.0.2"
+VIAddVersionKey "ProductVersion" "1.0.3"
+VIAddVersionKey "FileVersion" "1.0.3"
 VIAddVersionKey "FileDescription" "DiskShelf Setup"
 VIAddVersionKey "LegalCopyright" "DiskShelf contributors"
 !include "MUI2.nsh"
@@ -85,7 +85,7 @@ ready:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\DiskShelf.lnk" "$INSTDIR\DiskShelf.exe"
   WriteRegStr HKCU "${ARP}" "DisplayName" "DiskShelf"
-  WriteRegStr HKCU "${ARP}" "DisplayVersion" "1.0.2"
+  WriteRegStr HKCU "${ARP}" "DisplayVersion" "1.0.3"
   WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\DiskShelf.exe"
   WriteRegStr HKCU "${ARP}" "Publisher" "DiskShelf contributors"
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"

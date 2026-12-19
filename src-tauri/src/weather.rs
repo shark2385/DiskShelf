@@ -8,6 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const DAY: u64 = 86400;
 const GIB: u64 = 1 << 30;
+const MIN_DAYS: usize = 5;
+const MIN_SPAN: u64 = 84 * 3600;
+const GAP: u64 = 7 * DAY;
 #[derive(Serialize, Debug, Clone)]
 struct Day {
     date: String,
@@ -30,6 +33,9 @@ pub struct Weather {
     since: Option<u64>,
     alert: bool,
     anomaly: bool,
+    depletion_alert: bool,
+    sample_days: usize,
+    sample_hours: u64,
     growth: Option<i64>,
     days_left: Option<u32>,
     confidence: Option<&'static str>,
@@ -40,11 +46,13 @@ pub struct Weather {
 struct Limits {
     used: u64,
     jump: u64,
+    days: u32,
 }
 impl Limits {
     fn read(p: &str) -> Self {
         let v: serde_json::Value = serde_json::from_str(p).unwrap_or_default();
         Self {
+            days: v["warnDays"].as_u64().unwrap_or(7).clamp(1, 30) as u32,
             used: v["warnUsed"].as_u64().unwrap_or(90).clamp(50, 99),
             jump: v["warnGiB"].as_u64().unwrap_or(2).clamp(1, 100) * GIB,
         }
@@ -61,54 +69,66 @@ fn median(mut samples: Vec<f64>) -> f64 {
     let n = samples.len();
     (samples[(n - 1) / 2] + samples[n / 2]) / 2.
 }
-// Work in elapsed days, not row numbers. Missing observations are never filled.
-fn trend(series: &[Day]) -> Option<Trend> {
-    let data = &series[series.len().saturating_sub(30)..];
-    if data.len() < 5 || data.last()?.at.saturating_sub(data[0].at) < DAY * 7 / 2 {
+// History can span offline periods. Both the UI and the estimator must use the
+// same suffix, even after the clock is adjusted backwards or a drive is unplugged.
+fn contiguous(series: &[Day]) -> &[Day] {
+    let tail = &series[series.len().saturating_sub(30)..];
+    let cut = tail
+        .windows(2)
+        .rposition(|p| p[1].at <= p[0].at || p[1].at - p[0].at > GAP);
+    &tail[cut.map_or(0, |i| i + 1)..]
+}
+
+// Work in elapsed days. Missing observations are never filled.
+fn trend(data: &[Day]) -> Option<Trend> {
+    if data.len() < MIN_DAYS || data.last()?.at.checked_sub(data[0].at)? < MIN_SPAN {
         return None;
     }
     let mut rates = vec![];
-    let mut smooth = 0.;
     for pair in data.windows(2) {
         let dt = pair[1].at.checked_sub(pair[0].at)? as f64 / DAY as f64;
         if dt <= 0. || dt > 7.0 {
             return None;
         }
         let diff = pair[0].free as f64 - pair[1].free as f64;
-        // A short interval across local midnight must not dominate the model.
-        let slope = diff / dt.max(0.5);
-        let weight = if rates.is_empty() {
-            1.
-        } else {
-            1. - 0.68_f64.powf(dt)
-        };
-        smooth += weight * (slope - smooth);
-        rates.push(slope);
+        rates.push((diff / dt.max(0.5), dt));
     }
-    let typical = median(rates.clone());
-    let noise = median(rates.iter().map(|x| (x - typical).abs()).collect()) * 1.4826;
+    let typical = median(rates.iter().map(|p| p.0).collect());
+    let noise = median(rates.iter().map(|p| (p.0 - typical).abs()).collect()) * 1.4826;
+    // One large migration, download or cleanup changes the current free space,
+    // but should not be extrapolated as a recurring daily event. Fit the slope
+    // on bounded intervals and anchor the prediction at the unmodified reading.
+    let limit = (4. * noise).max(GIB as f64);
+    let mut smooth = 0.;
+    let mut elapsed = 0.;
+    let mut fitted = 0.;
+    let mut recent_shock = false;
+    let mut points = vec![(0., 0.)];
+    let count = rates.len();
+    for (i, (rate, dt)) in rates.iter_mut().enumerate() {
+        if (*rate - typical).abs() > limit {
+            *rate = typical;
+            recent_shock |= i + 3 >= count;
+        }
+        let weight = if i == 0 { 1. } else { 1. - 0.68_f64.powf(*dt) };
+        smooth += weight * (*rate - smooth);
+        elapsed += *dt;
+        fitted += *dt * *rate;
+        points.push((elapsed, fitted));
+    }
     let n = data.len() as f64;
-    let xs: Vec<_> = data
-        .iter()
-        .map(|p| (p.at - data[0].at) as f64 / DAY as f64)
-        .collect();
-    let center = xs.iter().sum::<f64>() / n;
-    let variance = xs.iter().map(|x| (x - center).powi(2)).sum::<f64>();
+    let center = points.iter().map(|p| p.0).sum::<f64>() / n;
+    let variance = points.iter().map(|p| (p.0 - center).powi(2)).sum::<f64>();
     if variance == 0. {
         return None;
     }
-    let reg = xs
-        .iter()
-        .zip(data)
-        .map(|(x, p)| (x - center) * -(p.free as f64))
-        .sum::<f64>()
-        / variance;
+    let reg = points.iter().map(|p| (p.0 - center) * p.1).sum::<f64>() / variance;
     let tail = &rates[rates.len().saturating_sub(7)..];
-    let moving = tail.iter().sum::<f64>() / tail.len() as f64;
+    let moving = tail.iter().map(|p| p.0).sum::<f64>() / tail.len() as f64;
     let rate = 0.45 * reg + 0.30 * moving + 0.25 * smooth;
     let scale = rate.abs().max(64. * 1024. * 1024.);
     let erratic = noise > 2. * scale || (smooth - reg).abs() > 2.5 * scale;
-    let quality = if erratic || data.len() < 8 || *xs.last()? > 2. * n {
+    let quality = if recent_shock || erratic || data.len() < 8 || elapsed > 2. * n {
         "low"
     } else if data.len() >= 15 && noise < 0.5 * scale && (reg - moving).abs() < scale {
         "high"
@@ -163,6 +183,9 @@ fn current(volume: Volume, at: u64, l: &Limits) -> Weather {
         since: None,
         alert,
         anomaly: false,
+        depletion_alert: false,
+        sample_days: 0,
+        sample_hours: 0,
         growth: None,
         days_left: None,
         confidence: None,
@@ -210,7 +233,7 @@ fn observe(db: &Connection, w: &mut Weather, l: &Limits) -> rusqlite::Result<()>
         params![id, w.at.saturating_sub(3600), w.at],
         |r| r.get(0),
     )?;
-    let typical = trend(&past);
+    let typical = trend(contiguous(&past));
     let prior = past.last().filter(|d| w.at - d.at <= DAY * 2);
     let limit = typical
         .as_ref()
@@ -220,8 +243,13 @@ fn observe(db: &Connection, w: &mut Weather, l: &Limits) -> rusqlite::Result<()>
     let unusual = prior.is_some_and(|p| {
         let elapsed = (w.at - p.at) as f64 / DAY as f64;
         let delta = p.free.saturating_sub(v.free) as f64;
-        delta >= (l.jump as f64).max(limit * elapsed.max(0.25))
-            && (typical.is_some() || delta >= 2. * l.jump as f64)
+        delta >= l.jump as f64
+            && if typical.is_some() {
+                // Avoid flagging a steady daily trend as anomalous at equality.
+                delta > limit * elapsed.max(0.25) + 0.1 * l.jump as f64
+            } else {
+                delta >= 2. * l.jump as f64
+            }
     });
     w.anomaly = fast || unusual;
     w.alert |= w.anomaly;
@@ -231,15 +259,16 @@ fn observe(db: &Connection, w: &mut Weather, l: &Limits) -> rusqlite::Result<()>
         free: v.free,
         sky: String::new(),
     });
-    let recent = &past[past
-        .windows(2)
-        .rposition(|p| p[1].at.saturating_sub(p[0].at) > DAY * 7)
-        .map_or(0, |i| i + 1)..];
+    let recent = contiguous(&past);
+    w.sample_days = recent.len();
+    w.sample_hours = w.at.saturating_sub(recent[0].at) / 3600;
     let model = trend(recent);
     if let Some(t) = &model {
         w.confidence = Some(if w.anomaly { "low" } else { t.quality });
         w.growth = Some(t.rate.round() as i64);
         w.days_left = remaining(v.free, t.rate);
+        w.depletion_alert = w.days_left.is_some_and(|days| days <= l.days);
+        w.alert |= w.depletion_alert;
         for i in 1..=5 {
             let free = (v.free as f64 - t.rate * i as f64)
                 .round()
@@ -279,8 +308,28 @@ fn observe(db: &Connection, w: &mut Weather, l: &Limits) -> rusqlite::Result<()>
     w.recording = true;
     Ok(())
 }
+// A cloned or aliased volume can appear twice with the same identity.
+// Never merge two simultaneously mounted devices into the same history.
+fn persist_unique(db: &Connection, all: &mut [Weather], prefs: &Limits) -> rusqlite::Result<()> {
+    for i in 0..all.len() {
+        if !all
+            .iter()
+            .enumerate()
+            .any(|(j, v)| j != i && v.volume.identity == all[i].volume.identity)
+        {
+            observe(db, &mut all[i], prefs)?;
+        }
+    }
+    Ok(())
+}
 impl Service {
     pub fn disk_weather(&self) -> Result<Vec<Weather>> {
+        // Serialize overlapping scheduler, window and IPC observations so the
+        // older sample cannot overwrite a more recent transaction.
+        static READ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _sequence = READ
+            .lock()
+            .map_err(|_| "Previous weather measurement failed")?;
         let prefs = Limits::read(&self.get_settings()?);
         let at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -297,9 +346,7 @@ impl Service {
             let mut db = Connection::open(self.folder.join("weather.sqlite3"))?;
             let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             init(&tx, at)?;
-            for w in &mut all {
-                observe(&tx, w, &prefs)?;
-            }
+            persist_unique(&tx, &mut all, &prefs)?;
             tx.commit()
         };
         if persist().is_err() {
@@ -393,5 +440,116 @@ mod tests {
             let w = reading(&db, "disk", i, 50 + i);
             assert!(w.days_left.is_none());
         }
+    }
+
+    #[test]
+    fn eligibility_follows_active_segment_and_span_not_history_length() {
+        let db = Connection::open_in_memory().unwrap();
+        for n in 0..7 {
+            reading(&db, "vol", n, 80 - n);
+        }
+        let cold = reading(&db, "vol", 15, 45);
+        assert_eq!(
+            (cold.sample_days, cold.sample_hours, cold.history.len()),
+            (1, 0, 8)
+        );
+        assert!(cold.forecast.is_empty() && cold.confidence.is_none());
+        for n in 16..19 {
+            assert!(reading(&db, "vol", n, 60 - n).forecast.is_empty());
+        }
+        let warm = reading(&db, "vol", 19, 41);
+        assert_eq!((warm.sample_days, warm.sample_hours), (5, 96));
+        assert_eq!(warm.forecast.len(), 5);
+        let mut observations: Vec<_> = warm.history.into_iter().rev().collect();
+        observations.last_mut().unwrap().at -= 12 * 3600 + 1;
+        assert!(trend(contiguous(&observations)).is_none());
+        observations.last_mut().unwrap().at += 1;
+        assert!(trend(contiguous(&observations)).is_some());
+    }
+
+    #[test]
+    fn one_off_recovery_or_download_changes_level_not_daily_rate() {
+        let db = Connection::open_in_memory().unwrap();
+        for n in 0..16 {
+            reading(&db, "vol", n, 60 - n);
+        }
+        let clean = reading(&db, "vol", 16, 84);
+        assert_eq!(clean.forecast[4].free, 79 * GIB);
+        assert_eq!(clean.confidence, Some("low"));
+        let download = reading(&db, "vol", 17, 43);
+        assert_eq!(download.forecast[4].free, 38 * GIB);
+        assert!(download.anomaly && download.alert);
+        let steady = reading(&db, "vol", 18, 42);
+        assert!(!steady.anomaly);
+        assert_eq!(steady.growth, Some(GIB as i64));
+    }
+
+    #[test]
+    fn depletion_warning_is_separate_from_usage_and_growth_warnings() {
+        let db = Connection::open_in_memory().unwrap();
+        for n in 0..8 {
+            reading(&db, "vol", n, 30 - 2 * n);
+        }
+        let normal = reading(&db, "vol", 8, 14);
+        assert_eq!(normal.days_left, Some(7));
+        assert!(normal.alert && normal.depletion_alert && !normal.anomaly);
+        let limits = Limits::read(r#"{"warnDays":3}"#);
+        let mut relaxed = current(normal.volume, normal.at + 10, &limits);
+        observe(&db, &mut relaxed, &limits).unwrap();
+        assert!(!relaxed.alert && !relaxed.depletion_alert);
+        assert!(relaxed
+            .forecast
+            .iter()
+            .all(|p| p.free <= relaxed.volume.total));
+    }
+
+    #[test]
+    fn simultaneous_ambiguous_volume_ids_only_receive_live_capacity() {
+        let db = Connection::open_in_memory().unwrap();
+        init(&db, 1_700_000_000).unwrap();
+        let limits = Limits::read("{}");
+        let mut list: Vec<_> = ["same", "same", "", "single"]
+            .into_iter()
+            .map(|id| {
+                current(
+                    Volume {
+                        identity: id.into(),
+                        total: 100 * GIB,
+                        free: 42 * GIB,
+                        ..Default::default()
+                    },
+                    1_700_000_000,
+                    &limits,
+                )
+            })
+            .collect();
+        persist_unique(&db, &mut list, &limits).unwrap();
+        assert!(list[..3]
+            .iter()
+            .all(|w| !w.recording && w.history.is_empty() && w.forecast.is_empty()));
+        assert_eq!(list[3].sample_days, 1);
+        let count: usize = db
+            .query_row("SELECT COUNT(*) FROM daily", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+    #[test]
+    fn moving_a_volume_to_a_new_letter_keeps_its_readings() {
+        let db = Connection::open_in_memory().unwrap();
+        let first = reading(&db, "vol", 0, 43);
+        let limits = Limits::read("{}");
+        let mut renamed = current(
+            Volume {
+                root: "D:\\".into(),
+                free: 44 * GIB,
+                ..first.volume
+            },
+            first.at + DAY,
+            &limits,
+        );
+        observe(&db, &mut renamed, &limits).unwrap();
+        assert_eq!(renamed.sample_days, 2);
+        assert_eq!(renamed.history[1].free, 43 * GIB);
+        assert_eq!(renamed.history[0].free, 44 * GIB);
     }
 }

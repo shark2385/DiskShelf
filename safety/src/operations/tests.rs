@@ -4,7 +4,7 @@ use crate::tests::sandbox;
 const DATA: &[u8] = b"authorized contents";
 
 #[cfg(windows)]
-fn own_fixture(file: &Path) {
+pub(super) fn own_fixture(file: &Path) {
     // An elevated runner may create files owned by Administrators instead
     // of its individual account. Keep the production owner check strict;
     // assign only this test-created source to the runner's individual SID.
@@ -192,6 +192,7 @@ fn copy_rechecks_sha_before_publish_and_preserves_source_on_failure() {
     )
     .is_err());
     assert!(!target.exists());
+    assert!(!partial_path(target, &p.expected).unwrap().exists());
     assert_eq!(fs::read(&lab.file).unwrap(), DATA);
 }
 
@@ -286,4 +287,151 @@ fn changed_recovery_object_is_never_restored() {
         .is_err());
     assert!(!lab.file.exists());
     assert_eq!(fs::read(lab.output.join("sample.txt")).unwrap(), DATA);
+}
+
+impl Lab {
+    fn migration_ticket(&self) -> Ticket {
+        Ticket::prepare(
+            self.root.path(),
+            &self.file,
+            Route::Migrate(self.output.join("sample.txt")),
+            &[],
+            &self.cancel,
+        )
+        .unwrap()
+    }
+    fn apply_ticket(&mut self, t: &Ticket) {
+        t.apply("apply", &[], &mut self.log, &self.cancel).unwrap();
+        #[cfg(windows)]
+        if let Some(copy) = &t.copy {
+            own_fixture(copy);
+        }
+    }
+}
+
+#[test]
+fn migration_binds_destination_before_removing_source_and_recovers_after_restart() {
+    let mut lab = Lab::new();
+    let t = lab.migration_ticket();
+    let pending = serde_json::to_string(&t).unwrap();
+    assert!(!t.can_finalize());
+    assert_eq!(t.locate(), "original");
+    lab.apply_ticket(&t);
+    assert_eq!(t.locate(), "held");
+    assert!(t.can_finalize());
+    assert!(!t.can_purge());
+    assert!(t.apply("purge", &[], &mut lab.log, &lab.cancel).is_err());
+    // Simulate process termination after source rename but before SQLite commit.
+    let journal = File::options()
+        .read(true)
+        .append(true)
+        .open(lab.root.path().join("journal"))
+        .unwrap();
+    journal.try_lock().unwrap();
+    let copy = t.copy.as_ref().unwrap();
+    let recovered: Ticket = serde_json::from_str(&pending).unwrap();
+    assert_eq!(recovered.locate(), "unknown");
+    assert_eq!(recovered.reconcile(&journal, &[]), "held");
+    drop(journal);
+    assert!(recovered.can_finalize());
+    let stored = serde_json::to_string(&recovered).unwrap();
+    let current: Ticket = serde_json::from_str(&stored).unwrap();
+    assert!(current.can_finalize());
+    assert!(current
+        .apply(
+            "finalize",
+            std::slice::from_ref(copy),
+            &mut lab.log,
+            &lab.cancel
+        )
+        .is_err());
+    assert!(t.held.exists());
+    lab.cancel.store(true, Ordering::Release);
+    assert!(current
+        .apply("finalize", &[], &mut lab.log, &lab.cancel)
+        .is_err());
+    lab.cancel.store(false, Ordering::Release);
+    assert_eq!(fs::read(&t.held).unwrap(), DATA);
+    current
+        .apply("finalize", &[], &mut lab.log, &lab.cancel)
+        .unwrap();
+    assert!(!t.held.exists());
+    assert_eq!(fs::read(copy).unwrap(), DATA);
+    assert!(current
+        .apply("restore", &[], &mut lab.log, &lab.cancel)
+        .is_err());
+    let journal_text = fs::read_to_string(lab.root.path().join("journal")).unwrap();
+    assert!(journal_text.contains("finalized"));
+}
+
+#[test]
+fn replacement_even_identical_never_authorizes_disposal_and_restore_keeps_both() {
+    let mut lab = Lab::new();
+    let t = lab.migration_ticket();
+    lab.apply_ticket(&t);
+    let dest = t.copy.as_ref().unwrap();
+    let previous = lab.output.join("moved.txt");
+    fs::rename(dest, &previous).unwrap();
+    assert!(t.can_rescue(&[]));
+    assert!(!t.can_rescue(std::slice::from_ref(&t.held)));
+    fs::write(&t.source, b"conflict").unwrap();
+    assert!(!t.can_rescue(&[]));
+    fs::remove_file(&t.source).unwrap();
+    assert!(t.apply("finalize", &[], &mut lab.log, &lab.cancel).is_err());
+    fs::write(dest, DATA).unwrap();
+    #[cfg(windows)]
+    own_fixture(dest);
+    assert_eq!(t.locate(), "unknown");
+    assert!(t.apply("finalize", &[], &mut lab.log, &lab.cancel).is_err());
+    fs::remove_file(dest).unwrap();
+    fs::rename(&previous, dest).unwrap();
+    fs::write(dest, b"damaged").unwrap();
+    assert_eq!(t.locate(), "unknown");
+    assert!(t.apply("finalize", &[], &mut lab.log, &lab.cancel).is_err());
+    assert_eq!(fs::read(&t.held).unwrap(), DATA);
+    t.apply("restore", &[], &mut lab.log, &lab.cancel).unwrap();
+    assert_eq!(fs::read(&t.source).unwrap(), DATA);
+    assert_eq!(fs::read(dest).unwrap(), b"damaged");
+}
+
+#[test]
+fn unexpected_partial_is_never_overwritten_or_disposed() {
+    let mut lab = Lab::new();
+    let t = lab.migration_ticket();
+    let dest = t.copy.as_ref().unwrap();
+    let part = partial_path(dest, &lab.migrate().expected).unwrap();
+    fs::write(&part, b"unrelated").unwrap();
+    assert_eq!(t.locate(), "unknown");
+    assert!(t.recovery_detail().contains(".part"));
+    assert!(t.apply("apply", &[], &mut lab.log, &lab.cancel).is_err());
+    assert_eq!(fs::read(&part).unwrap(), b"unrelated");
+    assert_eq!(fs::read(&lab.file).unwrap(), DATA);
+    assert!(!dest.exists());
+}
+
+#[test]
+fn hard_links_and_busy_targets_fail_without_affecting_backup() {
+    let mut lab = Lab::new();
+    let t = lab.migration_ticket();
+    lab.apply_ticket(&t);
+    let dest = t.copy.as_ref().unwrap();
+    let lock = platform::exclusive_item(dest, false).unwrap();
+    assert!(t.apply("finalize", &[], &mut lab.log, &lab.cancel).is_err());
+    drop(lock);
+    fs::hard_link(dest, lab.output.join("duplicate")).unwrap();
+    assert!(t.apply("finalize", &[], &mut lab.log, &lab.cancel).is_err());
+    assert_eq!(fs::read(&t.held).unwrap(), DATA);
+    assert_eq!(fs::read(dest).unwrap(), DATA);
+}
+
+#[test]
+fn recycle_pin_rejects_existing_protected_and_reserved_destinations() {
+    let lab = Lab::new();
+    let dest = lab.output.join("sample.txt");
+    assert!(pin_restore_parent(&dest, &[]).is_ok());
+    assert!(pin_restore_parent(&dest, std::slice::from_ref(&lab.output)).is_err());
+    assert!(pin_restore_parent(&lab.file, &[]).is_err());
+    let hidden = lab.output.join(VAULT);
+    fs::create_dir(&hidden).unwrap();
+    assert!(pin_restore_parent(&hidden.join("sample.txt"), &[]).is_err());
 }

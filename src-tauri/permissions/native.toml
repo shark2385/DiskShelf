@@ -2,8 +2,8 @@
 identifier = "storage-analysis"
 description = "Read local storage metadata, control analysis jobs and review and confirm indexed changes. Only a native save dialog can select a new report file."
 commands.allow = [
-  "prepare_changes", "commit_changes", "changes", "cancel_changes", "operation_progress", "reconcile", "cleanup_locations", "schedule", "set_schedule", "recycle_info", "open_recycle",
-  "ui_ready", "disk_weather", "save_weather_card", "volumes", "choose_folder", "temp_folder", "history", "query",
+  "prepare_changes", "commit_changes", "changes", "cancel_changes", "operation_progress", "reconcile", "cleanup_locations", "schedule", "set_schedule", "schedules","recycle_page","restore_recycled","empty_recycle","recycle_info", "open_recycle",
+  "run_in_tray","ui_ready", "disk_weather", "save_weather_card", "volumes", "choose_folder", "temp_folder", "history", "query",
   "start", "control", "status", "duplicates", "plan", "reveal",
   "get_settings", "save_settings", "export_report", "logs", "apps", "open_apps"
 ]

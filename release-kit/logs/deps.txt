@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running tests/index.rs (src-tauri/target/debug/build/ds_engine/4704d4f0d0756ca0/out/index-4704d4f0d0756ca0)
+
+running 1 test
+test large_duplicate_group_crosses_the_old_limit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 5.34s
+
+Checked npm lock entries and Windows crates: 573
+found 0 vulnerabilities
+records 3324 dependencies 411

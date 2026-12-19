@@ -104,12 +104,7 @@ export function Overview({ ui }: { ui: UI }) {
         .catch(err)
       api
         .duplicates(root)
-        .then((ds) =>
-          update(
-            1,
-            ds.length ? format(ds.reduce((a, d) => a + d.savings, 0)) : t('Find copies', '查找副本'),
-          ),
-        )
+        .then((ds) => update(1, ds.total ? format(ds.savings) : t('Find copies', '查找副本')))
         .catch(err)
       api
         .plan({ root, mode: 'cleanup', target: null, group: 'type', paths: [], offset: 0, limit: 1 })

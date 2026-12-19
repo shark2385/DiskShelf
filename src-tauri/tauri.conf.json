@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DiskShelf",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "identifier": "io.github.shark2385.diskshelf",
   "mainBinaryName": "DiskShelf",
   "build": {
@@ -67,7 +67,7 @@
         "installerIcon": "icons/icon.ico"
       },
       "wix": {
-        "version": "1.0.2.0",
+        "version": "1.0.3.0",
         "upgradeCode": "3a3a2aa3-ead1-556d-a883-13cd6dc99a93"
       }
     },

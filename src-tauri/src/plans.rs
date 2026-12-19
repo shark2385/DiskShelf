@@ -18,7 +18,7 @@ pub struct PlanRequest {
 pub struct Plan {
     pub items: Vec<PlanItem>,
     pub total: u64,
-    /// Sum of the verified low-risk cleanup estimates across all pages.
+    /// Sum of the verified cleanup estimates across all pages.
     pub bytes: u64,
 }
 
@@ -71,7 +71,7 @@ impl Service {
                 total: rows.len() as u64,
                 bytes: rows
                     .iter()
-                    .filter(|r| r.risk == "low")
+                    .filter(|r| matches!(r.risk.as_str(), "low" | "medium"))
                     .fold(0_u64, |sum, r| sum.saturating_add(r.bytes)),
                 items: rows
                     .into_iter()
@@ -147,8 +147,13 @@ impl Service {
                 bytes: p.metadata().map(|m| m.len()).unwrap_or(0),
                 path: p.to_string_lossy().into_owned(),
                 target: None,
-                risk: "low".into(),
-                reason: "temp_expired".into(),
+                risk: ds_safety::operations::cleanup_risk(&p).into(),
+                reason: if ds_safety::operations::in_system_temp(&p) {
+                    "system_temp"
+                } else {
+                    "temp_expired"
+                }
+                .into(),
                 conflict: false,
                 recoverable: true,
             })

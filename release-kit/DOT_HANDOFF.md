@@ -1,19 +1,17 @@
-# Dot 同步说明 · v1.0.2
+# Dot 同步说明 · v1.0.3
 
-仓库 https://github.com/shark2385/DiskShelf
+基线为 [d487170](https://github.com/shark2385/DiskShelf/commit/d487170a70831fb18873a77294df2c3399434134)。保留原 v1.0.2 标签和发行资产。
 
-补丁基线 6a77008330e465d944ca1039b3edbe6035790994。建议从该提交建立分支，在干净工作区应用交付包根目录的 DiskShelf-v1.0.2.patch。补丁含二进制截图及已撤下的旧版本报告文件变动。完整源码压缩包与补丁是两种等价的导入方式，只用一种。
+1. 在这个基线新建分支，使用源码 ZIP 或补丁二选一。源码 ZIP 中包含 .github 和锁文件，解压后复制 DiskShelf 目录内的内容，包含隐藏文件。不要把安装器、完整交付 ZIP、临时数据库或 target 放入源码仓库。
+2. 采用补丁时，在仓库根目录依次执行以下命令。
 
 ```sh
-git switch -c diskshelf-1.0.2 6a77008330e465d944ca1039b3edbe6035790994
-git apply --check ../DiskShelf-v1.0.2.patch
-git apply --index ../DiskShelf-v1.0.2.patch
+git switch -c release/1.0.3 d487170a70831fb18873a77294df2c3399434134
+git apply --check ../DiskShelf-v1.0.3.patch
+git apply --index ../DiskShelf-v1.0.3.patch
 git diff --cached --check
-git diff --cached --stat
-node .github/scripts/check-docs.mjs
 ```
 
-1. 复核改动，提交到分支。如果 main 已前进，先合并最新更改并解决冲突。源码 ZIP 使用 DiskShelf/ 作为单层项目根，请保留 .github 及根目录隐藏文件。安装包、测试机数据库、临时目录、node_modules 和 target 不放进仓库。
-2. 在 GitHub 上创建 PR 触发 CI，确认 Linux 与三个 Windows 任务和依赖检查。GitHub Actions → Windows Release Artifacts → Run workflow，选择对应分支。未完成原生验收时必须保持 windows_safety_reviewed 未选。该输入不是测试结果。
-3. 下载 windows-logs 和构建产物，按[清单](RELEASE_CHECKLIST.md)在隔离的 Windows 测试机验收。Windows runner 构建失败时查看日志，不得将本地交叉包冒充通过 CI 的安装包。
-4. 发布时使用同一次构建的 Setup.exe、MSI 和 SHA256SUMS.txt。同步[发布说明](RELEASE_NOTES.md)，保留未签名、功能锁定及尚待验证说明。当前工作区未向 GitHub 推送、打标签或发布。
+3. 按 [CI](../.github/workflows/ci.yml) 运行回归，检查 [Windows 安全清单](RELEASE_CHECKLIST.md)，提交分支并通过 PR 同步。不要使用强制推送。
+4. 在审核过的提交上运行 Windows Release Artifacts，默认保留全部高风险锁定。下载 windows-logs 与验证成功后的 release-files。检查两个安装器、各自安装日志及 SHA256SUMS.txt。
+5. 只有实际原生验收后才发布对应稳定版本。发布时使用同一构建的 EXE、MSI 和校验值，附 [发布说明](RELEASE_NOTES.md)。本地交叉构建的哈希不适用于 MSVC 产物。

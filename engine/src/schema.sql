@@ -28,4 +28,14 @@ CREATE TABLE IF NOT EXISTS buckets (
     kind TEXT NOT NULL, bytes INTEGER NOT NULL, files INTEGER NOT NULL,
     PRIMARY KEY (snapshot, kind)
 );
-PRAGMA user_version = 1;
+CREATE INDEX IF NOT EXISTS empties ON entries(scope,path) WHERE dir AND empty;
+CREATE TABLE IF NOT EXISTS directory_sizes (
+    snapshot INTEGER NOT NULL REFERENCES snapshots ON DELETE CASCADE,
+    name TEXT NOT NULL, bytes INTEGER NOT NULL, files INTEGER NOT NULL,
+    PRIMARY KEY(snapshot,name)
+);
+CREATE TABLE IF NOT EXISTS directory_summary (
+    snapshot INTEGER PRIMARY KEY REFERENCES snapshots ON DELETE CASCADE,
+    total INTEGER NOT NULL
+);
+PRAGMA user_version = 2;

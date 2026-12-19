@@ -3,6 +3,7 @@
 mod classify;
 mod db;
 mod duplicates;
+pub use duplicates::DuplicateIndex;
 mod platform;
 mod scan;
 
@@ -40,10 +41,11 @@ model!(Bucket {
     bytes: u64,
     files: u64
 });
-model!(Snapshot {root:String,at:u64,bytes:u64,allocated:Option<u64>,files:u64,dirs:u64,skipped:u64,types:Vec<Bucket>});
+model!(Snapshot {root:String,at:u64,bytes:u64,allocated:Option<u64>,files:u64,dirs:u64,skipped:u64,types:Vec<Bucket>,directory_count:Option<u64>,directories:Vec<Bucket>});
 model!(Query {root:String,parent:Option<String>,search:String,kind:String,min:u64,max:Option<u64>,sort:String,desc:bool,offset:u64,limit:u64,before:Option<u64>,after:Option<u64>,prefix:Option<String>,extension:Option<String>});
 model!(Page {items:Vec<Entry>,total:u64,bytes:u64,map_bytes:u64});
-model!(Duplicate {hash:String,items:Vec<Entry>,savings:u64});
+model!(Duplicate {hash:String,items:Vec<Entry>,savings:u64,count:u64});
+model!(DuplicatePage {items:Vec<Duplicate>,total:u64,copies:u64,savings:u64});
 model!(Progress {
     files: u64,
     dirs: u64,
@@ -128,13 +130,35 @@ pub fn history(db: &Path, root: &Path) -> Result<Vec<Snapshot>, String> {
     db::history(db, root).map_err(error)
 }
 pub fn query(db: &Path, q: &Query) -> Result<Page, String> {
-    db::query(db, q).map_err(error)
+    db::query(db, q, None).map_err(error)
+}
+pub fn scope_key(root: &Path) -> Result<String, String> {
+    db::scope_key(root).map_err(error)
+}
+pub fn empty_query(
+    db: &Path,
+    q: &Query,
+    mut accept: impl FnMut(&Entry) -> bool,
+) -> Result<Page, String> {
+    db::query(db, q, Some(&mut accept)).map_err(error)
 }
 pub fn lookup(db: &Path, root: &Path, path: &Path) -> Result<Option<Entry>, String> {
     db::lookup(db, root, path).map_err(error)
 }
-pub fn duplicates(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate>, String> {
+pub fn duplicate_index(
+    db: &Path,
+    root: &Path,
+    control: &Control,
+) -> Result<DuplicateIndex, String> {
     duplicates::detect(db, root, control).map_err(error)
+}
+/// Convenience accessor for the first page. Interactive clients retain the
+/// index and request additional group and member pages as needed.
+pub fn duplicates(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate>, String> {
+    duplicate_index(db, root, control)?
+        .page(0, "savings", None)
+        .map(|p| p.items)
+        .map_err(error)
 }
 
 /// Visit a consistent, path-ordered snapshot without materializing the full
@@ -145,7 +169,7 @@ pub fn visit(
     mut visitor: impl FnMut(Entry) -> Result<(), String>,
 ) -> Result<(), String> {
     let con = db::connect(db).map_err(error)?;
-    let key = path_str(root).map_err(error)?;
+    let key = scope_key(root)?;
     let mut stmt = con
         .prepare(&format!(
             "SELECT {} FROM entries WHERE scope=(SELECT id FROM roots WHERE path=?) ORDER BY path",
@@ -166,7 +190,7 @@ pub fn verify_index(db: &Path, root: &Path, path: &Path) -> Result<(), String> {
     let (file, meta) = platform::open(path).map_err(|e| e.to_string())?;
     let con = db::connect(db).map_err(error)?;
     let ok:bool=con.query_row("SELECT EXISTS(SELECT 1 FROM entries WHERE scope=(SELECT id FROM roots WHERE path=?1) AND path=?2 AND links=1 AND identity=?3 AND stamp=?4)",
-        rusqlite::params![root.to_str(),path.to_str(),meta.id,meta.stamp], |r|r.get(0)).map_err(|e|e.to_string())?;
+        rusqlite::params![scope_key(root)?,path.to_str(),meta.id,meta.stamp], |r|r.get(0)).map_err(|e|e.to_string())?;
     drop(file);
     if ok {
         Ok(())

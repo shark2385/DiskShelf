@@ -23,6 +23,9 @@ export interface Volume {
   since: number | null
   alert: boolean
   anomaly: boolean
+  depletion_alert: boolean
+  sample_days: number
+  sample_hours: number
   growth: number | null
   days_left: number | null
   confidence: 'high' | 'medium' | 'low' | null
@@ -63,6 +66,8 @@ export interface Snapshot {
   dirs: number
   skipped: number
   types: Bucket[]
+  directories?: Bucket[]
+  directory_count?: number | null
 }
 export interface Query {
   root: string
@@ -86,7 +91,14 @@ export interface Page {
   items: Entry[]
   total: number
 }
+export interface DuplicatePage {
+  items: Duplicate[]
+  total: number
+  copies: number
+  savings: number
+}
 export interface Duplicate {
+  count: number
   hash: string
   items: Entry[]
   savings: number
@@ -122,7 +134,7 @@ export interface PlanItem {
   path: string
   target: string | null
   bytes: number
-  risk: 'low' | 'review' | 'blocked'
+  risk: 'low' | 'medium' | 'review' | 'blocked'
   reason: string
   conflict: boolean
   recoverable: boolean
@@ -141,10 +153,23 @@ export interface Plan {
   items: PlanItem[]
   total: number
 }
+export interface OrganizerRule {
+  name: string
+  enabled: boolean
+  source: string
+  extensions: string
+  min: number
+  max: number
+  days: number
+  exclude: string
+  destination: string
+}
 export interface Settings {
+  rules?: OrganizerRule[]
   weatherMotion?: boolean
   warnUsed?: number
   warnGiB?: number
+  warnDays?: number
   rule?: { folder: string; ext: string }
   lang: 'en' | 'zh-CN'
   theme: 'dark' | 'light' | 'system'
@@ -155,7 +180,9 @@ export interface Settings {
   excluded: string[]
   defaultRoot: string
   _mica?: boolean
-  _reviewed?: boolean
+  _caps?: Partial<
+    Record<'migration' | 'purge' | 'system' | 'auto' | 'recycle' | 'finalize' | 'organize', boolean>
+  >
 }
 export interface UI {
   view: View
@@ -181,6 +208,8 @@ export interface UI {
   select: (paths: string[]) => void
   notify: (message: string) => void
 }
+export type ReportKind =
+  'scan' | 'duplicates' | 'operations' | 'cleanup' | 'migration' | 'recovery' | 'weather' | 'history'
 export interface Api {
   ui_ready: () => Promise<void>
   volumes: () => Promise<Volume[]>
@@ -191,12 +220,17 @@ export interface Api {
   start: (root: string, task: Task) => Promise<void>
   control: (action: string) => Promise<void>
   status: () => Promise<Status>
-  duplicates: (root: string) => Promise<Duplicate[]>
+  duplicates: (root: string, offset?: number, sort?: string, hash?: string) => Promise<DuplicatePage>
   plan: (req: PlanRequest) => Promise<Plan>
   reveal: (root: string, path: string) => Promise<void>
   get_settings: () => Promise<string>
   save_settings: (json: string) => Promise<void>
-  export_report: (root: string, format: 'csv' | 'json') => Promise<boolean>
+  export_report: (
+    root: string,
+    format: 'csv' | 'json',
+    kind?: ReportKind,
+    redact?: boolean,
+  ) => Promise<boolean>
   logs: () => Promise<Log[]>
   apps: () => Promise<AppInfo[]>
   open_apps: () => Promise<void>
@@ -211,12 +245,13 @@ export const api: Api = {
   start: (root, task) => invoke('start', { root, task }),
   control: (action) => invoke('control', { action }),
   status: () => invoke('status'),
-  duplicates: (root) => invoke('duplicates', { root }),
+  duplicates: (root, offset = 0, sort = 'savings', hash) =>
+    invoke('duplicates', { root, offset, sort, hash: hash ?? null }),
   plan: (req) => invoke('plan', { ...req }),
   reveal: (root, path) => invoke('reveal', { root, path }),
   get_settings: () => invoke('get_settings'),
   save_settings: (json) => invoke('save_settings', { json }),
-  export_report: (root, format) => invoke('export_report', { root, format }),
+  export_report: (root, format, kind, redact) => invoke('export_report', { root, format, kind, redact }),
   logs: () => invoke('logs'),
   apps: () => invoke('apps'),
   open_apps: () => invoke('open_apps'),

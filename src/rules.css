@@ -1,0 +1,130 @@
+.sort-rules {
+  margin-top: 12px;
+  padding: 0 20px;
+}
+.sort-rules summary,
+.sort-actions,
+.sort-actions label,
+.sort-rules footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sort-rules summary {
+  padding: 13px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.sort-rules summary > svg:first-child,
+.sort-list small {
+  color: var(--accent);
+}
+.sort-rules summary span,
+.sort-rules footer span,
+.sort-rules p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sort-rules summary > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.sort-rules[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.sort-rules > p,
+.sort-rules form {
+  padding-bottom: 16px;
+}
+.sort-workspace {
+  display: grid;
+  grid-template-columns: minmax(128px, 24%) minmax(0, 1fr);
+  gap: 18px;
+  padding: 14px 0 16px;
+}
+.sort-list {
+  max-height: 270px;
+  overflow: auto;
+}
+.sort-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border-radius: 7px;
+  padding: 9px 8px;
+  margin-bottom: 3px;
+}
+.sort-list button[aria-pressed='true'] {
+  background: var(--tint);
+}
+.sort-list bdi {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sort-list i {
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  flex: none;
+  margin-left: auto;
+  background: var(--quiet);
+}
+.sort-list i[data-on='true'] {
+  background: var(--green);
+}
+.sort-list button.dp-link {
+  padding: 8px;
+}
+.sort-edit {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.sort-actions > input {
+  flex: 1;
+}
+.sort-actions label {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.sort-actions .btn.icon {
+  height: 28px;
+  min-height: 28px;
+  width: 28px;
+}
+.sort-fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.sort-fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sort-fields input {
+  color: var(--text);
+  width: 100%;
+  font-size: 13px;
+}
+.sort-rules footer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  flex-wrap: wrap;
+  justify-content: end;
+}
+.sort-rules footer span {
+  margin-right: auto;
+}
+@container plans (max-width: 630px) {
+  .sort-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sort-list {
+    max-height: 140px;
+  }
+}

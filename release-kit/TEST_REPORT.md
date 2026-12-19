@@ -1,39 +1,25 @@
-# DiskShelf v1.0.2 测试报告
+# DiskShelf v1.0.3 · 交付测试报告
 
-基线为 shark2385/DiskShelf 的 6a77008330e465d944ca1039b3edbe6035790994。实测平台为 Linux x86-64、Chromium 及 Wine 10。未运行 GitHub Windows Runner，未在 Windows 11 或 Windows 10 实机验收。以下计数按各套件最终一次完整运行统计，复测不重复计入。
+基于 d487170 完成开发。交付的是 Windows x64 GNU 交叉构建，非微软签名版。GitHub API 返回 HTTP 401，本次没有推送或运行新的远程工作流。
 
-## 已执行的检查
-
-| 检查 | 结果 | 证据 |
-| --- | --- | --- |
-| TypeScript、ESLint、Vitest、Vite | 类型与静态检查通过，8 项单元测试通过，生产前端构建完成 | [前端日志](logs/web.txt) |
-| Rust Linux | 引擎 14、安全层 22、服务单元 4、服务集成 15，共 55 项通过。三个 crate 的 fmt 与 Clippy 通过 | [Rust 日志](logs/linux.txt) |
-| Chromium 连接 Rust QA 进程 | 11 项通过。14 个页面最小窗口检查，中英文、搜索、树图、暂停取消、隔离恢复、重复副本、天气和 PNG 保存 | [端到端日志](logs/e2e.txt) · [中文截图复测](logs/zh-screenshot.txt) |
-| 跨文件系统 | 独立源目录到 /dev/shm，迁移 2 MiB 文件，撤销后逐字节比对源与保留副本 | [迁移日志](logs/migration.txt) |
-| 规模检查 | 100,000 文件，1,000 目录，6,400,000 逻辑字节，双线程，3.1939 秒，进程峰值 RSS 23,796 KiB。Linux tmpfs 调试构建，不代表 Windows 磁盘速度 | [测量](logs/stress.txt) |
-| Windows GNU x64 | 发布构建和 Clippy 通过，Tauri 内嵌生产前端 | [编译](logs/tauri.txt) · [Clippy](logs/windows-clippy.txt) |
-| Windows 测试程序在 Wine 执行 | **48 通过，6 失败**。详见下表 | [完整输出](logs/windows-tests-wine.txt) |
-| 安装器 | 解包与应用文件、WebView2Loader.dll 比对，Wine 受控安装、快捷方式、版本、卸载、缺 WebView2 负向启动检查 | [生命周期](logs/wine-install.txt) |
-| 依赖与工作流 | npm audit 报告 0 漏洞。573 条 npm 与 Windows Rust 依赖许可元数据检查通过。对 3,324 条本地 OSV 记录和 411 组依赖版本进行辅助匹配，未报告命中。actionlint 与 PowerShell 语法解析通过 | [依赖检查](logs/dependencies.txt) · [工作流](logs/workflows.txt) |
-
-OSV 离线匹配不是实时 RustSec 审计。三个 Cargo.lock 的 cargo audit 仍需在 CI 运行。安装器没有 DiskShelf 数字签名。
-
-## 文件操作与异常恢复
-
-使用独立临时目录。覆盖同名文件保留、预览后替换源文件、新硬链接、权限不足、取消后原件完整、目标冲突、用户保护路径、保留副本变化、空目录重新检查、中文文件名、批量重命名、自定义规则、真实跨设备校验和用户拒绝确认。隔离测试将已完成的记录置回 pending 后重新打开 SQLite 并核对位置，模拟日志提交中断。未模拟物理断电。隔离文件永久删除分支只在测试环境验证显式口令和确认。生产交付版锁定该入口。始终拒绝同名覆盖，没有执行破坏性覆盖测试。
-
-## 磁盘天气
-
-- 真实系统卷读数和独立目录扫描同时显示。页面验证历史不足、简报、全部磁盘、每日回顾、动画开关和阈值持久化。测试发现快速变更设置会覆盖前次写入，已改为串行保存，重新加载验证通过。
-- 960 × 540 PNG 经过实际保存、读回比对和同名拒绝测试。产品使用系统另存为对话框，测试桥限制写入临时目录。
-- 算法测试使用确定性输入覆盖 7 种天气、五日前无预测、同盘符不同卷、模型断档、数据库重开、短时下降预警、恢复解除及非耗尽趋势。未在真实硬盘上积累五天数据，未验证长期预测误差。
-
-## Wine 未通过的 6 项
-
-| 用例 | 实际问题 |
+| 实际执行 | 结果 |
 | --- | --- |
-| windows_junction_cannot_escape_or_loop | Wine 创建目录联接失败，未验证真实 NTFS 联接 |
-| destination_link_substituted_after_approval_is_rejected、directory_link_in_source_or_destination_is_rejected | 测试创建目录链接返回错误 50 |
-| changed_recovery_object_is_never_restored、verified_copy_quarantine_and_restore_leave_destination_intact、migration_verifies_bytes_and_undo_keeps_copy | 文件流检查返回错误 1，迁移被拒绝，未通过这些正向复制路径 |
+| Rust 引擎 | 16 项常规测试和 1 项单独运行的 20,002 文件重复组测试通过 |
+| Rust 文件安全 | 28 项通过 |
+| Rust 服务与集成 | 16 项单元测试、19 项集成测试通过 |
+| 前端 | 8 项单元测试、15 项 Chromium 端到端通过 |
+| 工程检查 | TypeScript、Vite、ESLint、Rustfmt、Clippy、Windows GNU 全目标 Clippy 与两个工作流的 actionlint 通过 |
+| 依赖 | 573 条许可元数据检查，npm audit 未报告漏洞。用本地 OSV 快照比对 411 个锁定依赖版本，未报告匹配项 |
+| 打包 | Tauri x64 优化构建、NSIS 和 MSI 生成成功。包内主程序和 WebView2Loader.dll 已解包并逐字节比对 |
+| 安装与升级 | Wine 10 隔离环境中，两种包分别验证离线部署、开始菜单、版本、1.0.2 同格式交叉构建升级到 1.0.3 和卸载。缺少 WebView2 时验证 MSI 阻止正常安装、程序返回 2 |
+| Windows 测试程序在 Wine 中运行 | 65 项通过，14 项失败，1 项压力测试在 Linux 单独执行。失败明细见下文 |
 
-没有删除失败用例或跳过安全检查。Windows 实机待办包括完整 WebView2 启动、交互式安装、升级和卸载、普通用户与 UAC、中文用户名、不同 DPI、真机跨卷和拔盘、NTFS 数据流与重解析点、定时清理、原生确认、回收站、进程崩溃恢复以及长期天气对照。见[验收清单](RELEASE_CHECKLIST.md)。
+**关键验证**。用临时文件检查了取消扫描保留上次索引、跨文件系统迁移、同名自动编号、批量恢复冲突、迁移后目标被改动、断点重建、单独确认释放备份和自动规则授权失效。端到端测试通过隔离桥接进程调用真实 Rust 文件服务。天气测试只移动临时库的观测时间，使用五次真实容量读取验证成熟和断档流程，不代表连续五天的实盘预测准确率。
+
+**规模测试**。Linux 内存盘、两个扫描线程、调试构建。100,000 个 64 字节文件扫描 4.31 秒。1,000,000 个文件、10,000 个目录扫描 49.98 秒，进程峰值 24,864 KiB。百万项测试每个目录包含 1 个 64 字节文件和 99 个空文件，验证总数、字节数和零跳过。速度不可直接外推到 Windows 硬盘。
+
+**Wine 失败与处理**。引擎 1 项目录联接、文件安全 9 项、服务集成 4 项失败。涉及创建目录链接、缓存匹配、迁移、校验复制和永久处置。独立探针在普通测试文件上可读取 BasicInfo，FileStreamInfo 返回系统错误 1。目录链接相关测试也记录了错误 50。保留数据流、文件身份与路径检查，未将这些失败改判为成功。当前包不允许源盘移除、永久删除、系统 Temp 写入、回收站写入或自动文件变更。
+
+Windows 11 与 10 22H2 的真实 WebView2 启动、通知区、原生回收站、中文用户、高 DPI 和 NTFS 验收留在[发布检查表](RELEASE_CHECKLIST.md)。未完成的原生检查不计入通过数。
+
+[测试日志](logs/checks.txt) · [端到端](logs/finalweb.txt) · [压力测试](logs/measure.txt) · [依赖与重复组](logs/deps.txt) · [构建](logs/finaltauri.txt) · [安装](logs/install.txt) · [升级](logs/upgrade.txt) · [Wine 明细](logs/wine.txt) · [数据流探针](logs/stream.txt)

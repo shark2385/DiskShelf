@@ -1,3 +1,4 @@
+import { ExportButton } from './ExportButton'
 import { SelectionActions } from './Actions'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -24,6 +25,12 @@ import { FolderTree } from './FolderTree'
 import { NoScan } from './Overview'
 import { useNav } from './state'
 import { links, scanFolder } from './Shell'
+
+function localDate(seconds?: number | null) {
+  if (!seconds) return ''
+  const d = new Date(seconds * 1000)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
 
 function Inspector({ ui, e, close }: { ui: UI; e: Entry; close: () => void }) {
   const { mask, t, format, settings } = ui
@@ -107,7 +114,7 @@ function Inspector({ ui, e, close }: { ui: UI; e: Entry; close: () => void }) {
 }
 export function Browser({ ui }: { ui: UI }) {
   const { view, t, root, snapshot: s, settings, format, selection } = ui
-  const { kind, search, trail } = useNav()
+  const { kind, search, trail, recentAfter } = useNav()
   const analyzer = view === 'analyzer',
     large = view === 'large',
     empty = view === 'empty'
@@ -116,6 +123,7 @@ export function Browser({ ui }: { ui: UI }) {
   const [filter, setFilter] = useState<Partial<Query>>({
     kind: kind === 'types' ? '' : kind,
     min: large ? 100000000 : 0,
+    after: large ? recentAfter : null,
   })
   const [extension, ext] = useState('')
   const [offset, setOffset] = useState(0),
@@ -218,40 +226,12 @@ export function Browser({ ui }: { ui: UI }) {
     ['bytes', t('Size', '大小')],
     ['modified', t('Modified', '修改时间')],
   ]
-  const exportData = async (format: 'csv' | 'json') => {
-    if (
-      !confirm(
-        t(
-          'Export the full scan? The report includes private file names and paths.',
-          '导出完整扫描结果？报告包含私人文件名和路径。',
-        ),
-      )
-    )
-      return
-    try {
-      if (await api.export_report(root, format)) ui.notify(t('Report saved', '报告已保存'))
-    } catch (e) {
-      ui.notify(settings.privacy ? t('Export failed', '导出失败') : String(e))
-    }
-  }
   return (
     <section className="browser">
       <div className="page-head">
         <h1>{t(title[2], title[3])}</h1>
         <div className="actions">
-          {s && (
-            <select
-              aria-label={t('Export report', '导出报告')}
-              value=""
-              onChange={(e) => void exportData(e.target.value as 'csv' | 'json')}
-            >
-              <option disabled value="">
-                {t('Export scan', '导出扫描')}
-              </option>
-              <option value="csv">CSV</option>
-              <option value="json">JSON</option>
-            </select>
-          )}
+          {s && <ExportButton ui={ui} />}
           <button className="btn" onClick={() => scanFolder(ui)} disabled={ui.busy}>
             <FolderSearch />
             {t('Scan folder', '扫描文件夹')}
@@ -378,11 +358,42 @@ export function Browser({ ui }: { ui: UI }) {
                       edit({ max: Math.max(0, Math.round(+e.target.value * 1e6)) || null })
                     }
                   />
-                  <span>{t('Modified before', '修改早于')}</span>
+                  <span>{t('Modified since', '修改自')}</span>
                   <input
                     type="date"
-                    aria-label="Before"
-                    onChange={(e) => edit({ before: Date.parse(e.target.value) / 1000 || null })}
+                    min="1970-01-01"
+                    aria-label={t('Modified since', '修改自')}
+                    value={localDate(filter.after)}
+                    onChange={(e) =>
+                      edit({
+                        after: e.target.value
+                          ? Math.max(0, Date.parse(e.target.value + 'T00:00:00') / 1000)
+                          : null,
+                      })
+                    }
+                  />
+                  {filter.after != null && (
+                    <button
+                      className="btn icon"
+                      aria-label={t('Clear start date', '清除起始日期')}
+                      onClick={() => edit({ after: null })}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                  <span>{t('Through', '至')}</span>
+                  <input
+                    type="date"
+                    aria-label={t('Modified through', '修改截至')}
+                    min="1970-01-01"
+                    value={localDate(filter.before)}
+                    onChange={(e) =>
+                      edit({
+                        before: e.target.value
+                          ? Math.max(0, Date.parse(e.target.value + 'T23:59:59') / 1000)
+                          : null,
+                      })
+                    }
                   />
                   <input
                     aria-label={t('Folder prefix', '目录前缀')}

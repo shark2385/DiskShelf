@@ -1,6 +1,6 @@
 [package]
 name = "ds_engine"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 license = "MIT"
 description = "Read-only scan index and exact duplicate verification for DiskShelf"

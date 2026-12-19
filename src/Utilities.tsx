@@ -1,3 +1,4 @@
+import { ExportButton } from './ExportButton'
 import { Timer } from './Actions'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -453,8 +454,8 @@ function SettingsPage({ ui }: { ui: UI }) {
             <OptionRow
               label={t('Privacy mode', '隐私模式')}
               hint={t(
-                'Hide file names and paths on screen. Local reports still include paths.',
-                '隐藏屏幕上的文件名与路径。本地导出的报告仍包含路径。',
+                'Hide names and paths on screen and require redacted reports.',
+                '在屏幕上隐藏名称与路径，并强制导出脱敏报告。',
               )}
             >
               <button
@@ -550,6 +551,15 @@ function SettingsPage({ ui }: { ui: UI }) {
               )}
             />
             <OptionRow
+              label={t('Local reports', '本地报告')}
+              hint={t(
+                'Save CSV or JSON. Names, paths and file hashes are hidden by default.',
+                '可保存 CSV 或 JSON。默认隐藏名称、路径与文件哈希值。',
+              )}
+            >
+              <ExportButton ui={ui} />
+            </OptionRow>
+            <OptionRow
               label={t('Scan index and history', '扫描索引与历史')}
               hint={t(
                 'The local database can contain sensitive paths. Check reports for personal details before sharing them.',
@@ -565,7 +575,7 @@ function SettingsPage({ ui }: { ui: UI }) {
           <h2>{t('About DiskShelf', '关于 DiskShelf')}</h2>
           <div className="util-box">
             <OptionRow label={t('Version', '版本')}>
-              <span>DiskShelf 1.0.2</span>
+              <span>DiskShelf 1.0.3</span>
             </OptionRow>
             <OptionRow label={t('License', '许可证')}>
               <span>MIT</span>
@@ -607,6 +617,93 @@ const dateDaysAgo = (days: number) => {
 const change = (n: number, fmt: (n: number) => string) =>
   (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n))
 
+function DirectoryChanges({
+  ui,
+  latest,
+  previous,
+}: {
+  ui: UI
+  latest: Snapshot
+  previous: Snapshot | null
+}) {
+  const { t, format } = ui
+  const [page, setPage] = useState(0)
+  const size = 8
+  if (latest.directory_count == null) return null
+  // Missing rows in a truncated snapshot are unknown, not zero bytes.
+  const measure = (snapshot: Snapshot | null, name: string) => {
+    if (snapshot?.directory_count == null) return undefined
+    const rows = snapshot.directories ?? []
+    return (
+      rows.find((item) => item.kind === name)?.bytes ??
+      (rows.length === snapshot.directory_count ? 0 : undefined)
+    )
+  }
+  const names = new Set(
+    [...(latest.directories ?? []), ...(previous?.directories ?? [])].map((d) => d.kind),
+  )
+  const rows = Array.from(names, (name) => {
+    const current = measure(latest, name),
+      before = measure(previous, name)
+    return {
+      name,
+      current,
+      before,
+      delta: current != null && before != null ? current - before : undefined,
+    }
+  }).sort(
+    (a, b) => Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0) || (b.current ?? 0) - (a.current ?? 0),
+  )
+  if (!rows.length) return null
+  const currentPage = Math.min(page, Math.ceil(rows.length / size) - 1)
+  return (
+    <section>
+      <h2>{t('Top-level folders', '一级目录变化')}</h2>
+      <div className="util-box util-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t('Folder', '目录')}</th>
+              <th>{t('First', '期初')}</th>
+              <th>{t('Latest', '最新')}</th>
+              <th>{t('Change', '期间变化')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(currentPage * size, (currentPage + 1) * size).map((row) => (
+              <tr key={row.name}>
+                <td title={ui.mask(row.name)}>
+                  <span
+                    style={{
+                      display: 'block',
+                      maxWidth: '40vw',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {ui.mask(row.name)}
+                  </span>
+                </td>
+                <td>{row.before == null ? '—' : format(row.before)}</td>
+                <td>{row.current == null ? '—' : format(row.current)}</td>
+                <td className="util-delta">{row.delta == null ? '—' : change(row.delta, format)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Pages page={currentPage} onPage={setPage} total={rows.length} size={size} t={t} />
+      </div>
+      <div className="util-meta">
+        {t(
+          'Up to 32 largest folders per scan. A dash means a measurement is unavailable.',
+          '每次扫描记录最大的 32 个一级目录。横线表示没有可比数据。',
+        )}
+      </div>
+    </section>
+  )
+}
+
 function HistoryPage({ ui }: { ui: UI }) {
   const { t, format, history } = ui
   const [duration, setDuration] = useState(30)
@@ -621,7 +718,10 @@ function HistoryPage({ ui }: { ui: UI }) {
     if (!valid) return []
     const begin = new Date(from + 'T00:00:00.000').getTime() / 1000,
       stop = new Date(to + 'T23:59:59.999').getTime() / 1000
-    return history.filter((entry) => entry.at >= begin && entry.at <= stop).sort((a, b) => a.at - b.at)
+    return history
+      .filter((entry) => entry.at >= begin && entry.at <= stop)
+      .reverse()
+      .sort((a, b) => a.at - b.at)
   }, [history, from, to, valid])
   const latest = selected.at(-1)
   const metrics: Record<Metric, string> = {
@@ -824,6 +924,7 @@ function HistoryPage({ ui }: { ui: UI }) {
               </div>
             </div>
           </div>
+          <DirectoryChanges key={from + to} ui={ui} latest={latest} previous={prev} />
           <div className="util-info">
             <History size={15} />
             {t(
@@ -1100,12 +1201,15 @@ function TasksPage({ ui }: { ui: UI }) {
     }
   }, [ui.logs, refresh, status.state])
   const [filter, setFilter] = useState('')
+  const [task, setTask] = useState('')
   const [page, setPage] = useState(0)
   const states: Record<string, string> = {
     done: t('Completed', '已完成'),
     failed: t('Failed', '失败'),
     cancelled: t('Cancelled', '已取消'),
     running: t('Running', '进行中'),
+    unavailable: t('Drive unavailable', '磁盘不可用'),
+    blocked: t('Authorization required', '需要重新授权'),
     paused: t('Paused', '已暂停'),
     idle: t('Idle', '空闲'),
   }
@@ -1113,12 +1217,29 @@ function TasksPage({ ui }: { ui: UI }) {
     scan: t('Disk scan', '磁盘扫描'),
     duplicates: t('Duplicate check', '重复检测'),
     export: t('Report export', '导出报告'),
-    cleanup: t('Cleanup preview', '清理预览'),
-    organize: t('Organization plan', '整理方案'),
-    migrate: t('Migration plan', '迁移方案'),
+    cleanup: t('Cleanup', '清理'),
+    organize: t('Organize', '整理'),
+    schedule: t('Schedule', '定时任务'),
+    copy: t('Verified copy', '校验复制'),
+    auto_organize: t('Scheduled organization', '定时整理'),
+    migrate: t('Migration', '跨盘迁移'),
+    duplicate: t('Isolate duplicates', '隔离重复文件'),
+    rename: t('Rename', '重命名'),
+    empty: t('Empty folders', '空文件夹'),
+    move: t('Move', '移动'),
+    restore: t('Restore', '恢复'),
+    purge: t('Permanent removal', '永久删除'),
+    quarantine: t('Quarantine', '隔离'),
+    finalize: t('Finalize migration', '完成迁移'),
+    auto: t('Scheduled cleanup', '定时清理'),
+    rules: t('Organizer rules', '按规则整理'),
+    custom: t('Custom rule', '自定义规则'),
   }
-  const filtered = logs.filter((entry) => !filter || entry.state === filter)
+  const filtered = logs.filter(
+    (entry) => (!filter || entry.state === filter) && (!task || entry.task === task),
+  )
   const pageSize = 12
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1))
   const active = status.state === 'running' || status.state === 'paused'
   const progress = status.progress
   const stateLabel = (state: string) => (
@@ -1139,7 +1260,15 @@ function TasksPage({ ui }: { ui: UI }) {
       <Heading
         title={t('Task center', '任务中心')}
         sub={t('Track background work and review local activity.', '查看后台任务与本地操作记录。')}
-      />
+      >
+        <ExportButton
+          ui={ui}
+          saved={() => {
+            setPage(0)
+            setRefresh((n) => n + 1)
+          }}
+        />
+      </Heading>
       {status.state === 'idle' ? (
         <div className="util-box util-idle">
           <Activity size={18} />
@@ -1222,6 +1351,23 @@ function TasksPage({ ui }: { ui: UI }) {
           <RefreshCw size={14} />
         </button>
         <select
+          aria-label={t('Filter by task', '按任务筛选')}
+          value={task}
+          onChange={(e) => {
+            setTask(e.target.value)
+            setPage(0)
+          }}
+        >
+          <option value="">{t('All tasks', '全部任务')}</option>
+          {Array.from(new Set([...logs.map((entry) => entry.task), task]))
+            .filter(Boolean)
+            .map((id) => (
+              <option key={id} value={id}>
+                {names[id] ?? id}
+              </option>
+            ))}
+        </select>
+        <select
           aria-label={t('Filter activity', '筛选操作记录')}
           value={filter}
           onChange={(e) => {
@@ -1262,7 +1408,7 @@ function TasksPage({ ui }: { ui: UI }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.slice(page * pageSize, (page + 1) * pageSize).map((entry, i) => (
+              {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((entry, i) => (
                 <tr key={entry.at + '-' + i}>
                   <td>{dateFor(entry.at, t)}</td>
                   <td>{names[entry.task] ?? entry.task}</td>
@@ -1277,7 +1423,7 @@ function TasksPage({ ui }: { ui: UI }) {
               ))}
             </tbody>
           </table>
-          <Pages page={page} onPage={setPage} total={filtered.length} size={pageSize} t={t} />
+          <Pages page={currentPage} onPage={setPage} total={filtered.length} size={pageSize} t={t} />
         </div>
       )}
     </>

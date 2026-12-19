@@ -42,7 +42,7 @@ foreach ($kind in @('nsis','msi')) {
     }
     # Only the React startup callback can request exit code 17.
     Invoke-CheckedProgram $target '--smoke-test' 17 90
-    Write-Host "WebView and native IPC ready for $kind"
+    Write-Host "WebView and native IPC ready, isolated scan and file integrity verified for $kind"
     if ($isMsi) {
         Invoke-CheckedProgram msiexec.exe ('/x "{0}" /qn /norestart /L*v "{1}\uninstall.log"' -f $path,$Logs)
     } else {

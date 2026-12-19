@@ -1,22 +1,21 @@
-# DiskShelf v1.0.2 architecture
+# DiskShelf v1.0.3 architecture
 
-The React and TypeScript UI uses Zustand navigation and i18next. The main window has a narrow Tauri command allowlist and local CSP. The desktop adapter runs blocking work outside the WebView thread. It obtains grants from native pickers, the drive enumerator or known folders. The QA bridge is a separate example executable restricted to its own disposable input tree for mutation.
+React and TypeScript use Tauri 2 commands with an explicit capability allowlist. Folder pickers, local-volume discovery, system dialogs and Windows Shell operations stay native. The production package excludes the Playwright adapter. The test adapter owns a temporary tree and uses the actual Rust service and SQLite databases.
 
-## Data paths
+## Scan and compare
 
-- The engine enumerates local drives, walks folders with bounded worker queues and commits SQLite snapshots transactionally. A cancelled scan keeps the prior index. File identity, link counts, handle paths and modified times protect duplicate verification. Directory queries page through indexed results. The scanner excludes its own database directory and .DiskShelf-Vault.
-- The service separates scan data, settings and grants, change tickets, and [disk weather](docs/disk-weather.md). Weather is independent of index size. The UI refreshes after native operations, on visibility changes and while the app is running. Serial preference writes avoid overwriting an earlier change with stale state.
-- The daily forecast uses only observed free space, elapsed time and local thresholds. The share canvas receives a weather descriptor and rounded percentage for its text. The native save command validates the PNG header, size, dimensions, suffix and destination and publishes a sibling temporary file without replacement.
+The engine uses bounded work queues, iterative traversal and an atomic SQLite refresh. A refresh visits the filesystem and reuses unchanged indexed rows and hash hints. Cancellation rolls back the refresh. NTFS identities, volume serials and volume GUIDs separate physical data from display paths. Previous path-only grants cannot authorize a new disk. The entry index, snapshot aggregates and largest top-level directories serve history. The latter are bounded summaries, so a missing directory may fall outside the recorded set.
 
-## File operation lifecycle
+Duplicate verification filters by file size, samples data, hashes and compares complete file contents. The last successful result uses temporary SQLite tables with stable group/member ordering. Paging and the streaming report visitor share the same snapshot guard. The duplicate action validates group membership and the retained file again.
 
-1. A client selects indexed paths. The service verifies scope and resolves the most recent index. The managed safety module checks policy, identity, owner and attributes, probes exclusive access and computes SHA-256 for files. Duplicate operations retain a separate verified copy.
-2. One pending proposal lives in the service. A token expires after five minutes and is consumed on use. The UI requires explicit review and the Windows adapter requires native confirmation. Privacy mode must be left before final UI approval.
-3. The service serializes changes against scans and exports. It locks the journal and commits a pending SQLite ticket before each mutation. The safety library checks protected roots again, pins ancestors on Windows, reopens the source and compares its fingerprint. Destination replacement is forbidden. A batch is interruptible between files and during streaming. Completed items remain separate transactions.
-4. Same-volume changes use a handle rename on Windows. Migration in a reviewed build checks streams and space, creates a new sibling .part file, syncs it, verifies SHA-256, publishes it without replacing a destination and rechecks the source before moving it to quarantine. Restore preserves the destination copy. Interruption can leave a partial file or a second verified copy for manual review.
-5. The recovery database holds the original and held names, copy path, fingerprint, status, error and observed change in free space. The JSONL journal records checkpoints. Recovery center can recheck pending records on demand. Ambiguity requires manual inspection. A missing file is never inferred to have been successfully deleted.
-6. Recovery uses the saved ticket and a fresh fingerprint. An independent permanent-delete branch requires an isolated regular file, a typed DELETE and a separate native warning. It rejects migration backups. The shipped cross-build disables this branch, system Temp mutations, unattended cleanup and migration. Shell recycling by path stays experimental. Recycle Bin management is delegated to Windows.
+## Changes
 
-## Trust and limits
+The service verifies indexed paths and issues a single-use proposal that expires after five minutes. A native dialog gates the commit. Changes serialize under an exclusive journal lock across processes. Every item has a SQLite pending record, append-only checkpoints and a resulting state. Partial success is possible. The UI distinguishes OS free-space deltas from logical sizes.
 
-The database belongs to the current Windows account and is neither encrypted nor authenticated against a hostile local process acting as the same user. Keep backups separate. No claim of atomicity across volumes, guaranteed rollback after power failure, preservation of all Windows metadata on copied files, or support for changing protected system files. See the [safety review](release-kit/SECURITY_AUDIT.md).
+Verified copy publishes a new destination only after checking the temporary output, with no replacement. Source and target identities are separate. Reviewed migration additionally isolates the source. Finalization requires an explicit RELEASE, native approval and a new check of the pinned destination and backup. On startup the service reconciles incomplete records. A recoverable original can be restored even if its destination has changed. Ambiguous copies require review. Copy-only records cannot be finalized or automatically undone.
+
+## Schedules and permissions
+
+Local timers bind a volume and a snapshot of the user's approved rules. The serial scheduler checks the job sequence, exact persisted grant, current rules and per-run limits. Edits or a disabled task invalidate automatic work. Tray mode is opt-in and does not register a login service. Cleanup uses known-folder allowlists. Windows Shell recycle tickets are opaque, short lived and expire when the page changes.
+
+The production Windows bridge uses a compile-time capability list, ignored outside MSVC. Storage settings cannot grant permissions. Release checks cover each capability separately. See [release checks](release-kit/RELEASE_CHECKLIST.md), [privacy](PRIVACY.md), [weather](docs/disk-weather.md) and [cleanup](docs/cleanup-rule.md).

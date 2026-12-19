@@ -1,11 +1,13 @@
-# Native release checklist · v1.0.2
+# Native release checklist · v1.0.3
 
-These checks require disposable Windows profiles and test disks. No native box has been checked in this handoff.
+Run in a disposable standard-user profile on Windows 11 x64 and Windows 10 22H2 x64. Record commit, filesystem, OS build, outcome and hashes. No sensitive data on test volumes.
 
-- [ ] Verify CI on the exact commit, all three Rust lockfiles, NTFS tests and application build. Run both installers on clean Windows 11 x64 and Windows 10 22H2 x64 with WebView2, and test the missing-runtime path separately.
-- [ ] Verify current-user installation, uninstall, shortcut, upgrade, UI-ready IPC, Chinese account and paths, 100–200% DPI, small displays and multiple monitors.
-- [ ] Record hashes and identities of fixtures. Exercise hidden, protected, busy, sparse, encrypted and hard-linked files, junctions, reparse points, alternate streams and paths longer than 260 characters. Check that blocked items stay unchanged.
-- [ ] Test cancellation, opt-out, reauthorization, very large directories, conflicts, copy on full media, unplugging, shutdown and process termination at journal checkpoints. Verify both volumes after recovery.
-- [ ] Exercise a controlled MSVC validation build on disposable media. Check the typed irreversible confirmation, authorized cleanup limits, system Temp ownership and no unrelated modifications. Retain migration backups and prove SHA-256 equivalence.
-- [ ] Check real C, D and removable media. Swap devices under a reused drive letter. Accumulate real readings over five or more days. Compare reported usage, forecasts and alerts to system measurements. Check that shared cards omit identifiers.
-- [ ] Review signatures and notices, recompute checksums after any signing, archive logs, document defects. Only attest to completed Windows checks. Keep the native review input off while evidence is incomplete.
+- [ ] Validate both native installers, clean install, upgrade, WebView2 launch, real smoke scan, shortcuts and removal. Verify unsigned metadata and SHA-256.
+- [ ] Test Chinese names, Unicode paths over 260 characters, sparse files, ACL denied folders, locked handles, hidden items, junctions and hard links. Verify 125%, 150% and 200% DPI and tray restoration.
+- [ ] Test removable-drive letter reuse and duplicate volume identities. Verify no previous selections become active.
+- [ ] Check cross-volume SHA-256, alternate streams, same-name races, full target, source modification, unplug and interruption at each transaction checkpoint. Restore a source whose target changed.
+- [ ] Test opt-in automatic jobs, exclusions, rule edits, cancellation, quotas, disabled schedules and sleep. No automatic permanent changes.
+- [ ] Exercise quarantine and restore, protected paths, changed copy, native Recycle Bin listing, individual restore conflict, stale selections, empty confirmation and cancellation.
+- [ ] Verify multipage reports and redaction. Repeat multi-day forecasts after unusual growth, gaps and recovery.
+
+The tag workflow grants no sensitive capabilities. For an independently reviewed native build, record the tested features and exact commit before using workflow_dispatch. Do not infer review from compilation. Do not enable an operation that fails any relevant check.

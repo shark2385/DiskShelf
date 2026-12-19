@@ -1,0 +1,48 @@
+
+> diskshelf@1.0.3 lint
+> eslint src tests
+
+
+> diskshelf@1.0.3 test
+> vitest run src
+
+
+ RUN  v4.1.12 /workspace/DiskShelf
+
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  02:14:19
+   Duration  774ms (transform 135ms, setup 0ms, import 248ms, tests 15ms, environment 0ms)
+
+
+> diskshelf@1.0.3 test:e2e
+> cargo build --manifest-path src-tauri/Cargo.toml --locked --example qa_bridge && playwright test
+
+    Finished `dev` profile [unoptimized] target(s) in 0.32s
+[WebServer] (node:6515) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:6528) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 15 tests using 1 worker
+
+(node:6546) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/export.spec.ts:4:1 › private export, failed duplicate check and task history use the Rust report writer (4.5s)
+  ✓   2 tests/organizer.spec.ts:12:1 › ordered rules persist, preview real matching files, and apply only after consent (4.9s)
+  ✓   3 tests/organizer.spec.ts:48:1 › cross-page preview retains explicit selections without opting in later pages (4.2s)
+  ✓   4 tests/ui.spec.ts:19:1 › tree drill-down, inspect, breadcrumb, type filter and search (3.4s)
+  ✓   5 tests/ui.spec.ts:33:1 › size filters, paging, selection and organizer preview (3.1s)
+  ✓   6 tests/ui.spec.ts:49:1 › duplicate verification and non-destructive plans (3.2s)
+  ✓   7 tests/ui.spec.ts:60:1 › Ctrl+K, Ctrl+F, privacy and persistent Chinese settings (4.5s)
+  ✓   8 tests/ui.spec.ts:86:1 › refresh the same scan and read real folder history (3.5s)
+  ✓   9 tests/ui.spec.ts:94:1 › all 14 desktop views render at the minimum window size (4.6s)
+  ✓  10 tests/ui.spec.ts:112:1 › folder tree and theme persist without exposing file operations (4.8s)
+  ✓  11 tests/ui.spec.ts:124:1 › pause and resume during a rescan, then cancel without losing the index (7.8s)
+  ✓  12 tests/ui.spec.ts:143:1 › isolate a file and restore it through the journal (5.9s)
+  ✓  13 tests/ui.spec.ts:167:1 › storage weather records live readings, hides an immature forecast and shares only a rounded summary (14.1s)
+  ✓  14 tests/ui.spec.ts:208:1 › duplicate workflow keeps one copy and supports undo (5.0s)
+  ✓  15 tests/weather.spec.ts:7:1 › five independent volume reads produce a forecast only after enough observed time (5.2s)
+
+  15 passed (1.4m)

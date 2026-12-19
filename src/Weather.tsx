@@ -21,7 +21,7 @@ import {
 import { invoke } from '@tauri-apps/api/core'
 import { type UI, type Sky, type Volume } from './model'
 import { leaf } from './format'
-import { changeRoot } from './state'
+import { changeRoot, navigate } from './state'
 import './weather.css'
 
 const skies = {
@@ -81,6 +81,12 @@ function advice(ui: UI, v: Volume) {
     return t(
       'Unusual growth. Check recently changed large files.',
       '空间占用异常增长，建议检查最近变动的大文件。',
+    )
+  if (v.depletion_alert && v.free)
+    return (
+      t('Space may run out within ', '预计 ') +
+      eta(ui, v) +
+      t('. Review large files before migrating.', ' 内耗尽，建议先核对大文件，再安排迁移。')
     )
   if (v.alert || v.sky === 'storm' || v.sky === 'downpour')
     return t(
@@ -202,16 +208,18 @@ function Forecast({ ui, v }: { ui: UI; v: Volume }) {
       </div>
       {!v.forecast.length ? (
         <div className="wx-wait">
-          <span className="wx-steps">
+          <span className="wx-steps" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((i) => (
-              <i key={i} className={i < v.history.length ? 'filled' : ''} />
+              <i key={i} className={i < Math.min(4, v.sample_days) ? 'filled' : ''} />
             ))}
           </span>
           {unavailable(ui, v)}
           <small>
-            {v.recording
-              ? t('At least 5 recent days required', '需至少 5 个近期观测日')
-              : t('Check disk identity or local storage', '检查磁盘标识和本地存储')}
+            {!v.recording
+              ? t('Check disk identity or local storage', '检查磁盘标识或本地存储')
+              : v.sample_days >= 5
+                ? t('History span · ', '观测跨度 · ') + v.sample_hours + t(' / 84 h', ' / 84 小时')
+                : v.sample_days + t(' / 5 recent days', ' / 5 个近期观测日')}
           </small>
         </div>
       ) : (
@@ -225,6 +233,7 @@ function Forecast({ ui, v }: { ui: UI; v: Volume }) {
                 <span>{day.toLocaleDateString(ui.settings.lang, { weekday: 'short' })}</span>
                 <Icon size={15} />
                 <strong>{title(ui, d.sky)}</strong>
+                <small>{ui.format(d.free)}</small>
               </div>
             )
           })}
@@ -407,6 +416,56 @@ function ShareCard({ ui, v }: { ui: UI; v: Volume }) {
     </>
   )
 }
+// Keep gaps in the timeline. Connecting points across missed days would
+// make an offline drive look like a continuous, measured trend.
+function HistoryTrend({ ui, v }: { ui: UI; v: Volume }) {
+  const data = [...v.history].reverse()
+  if (data.length < 2) return null
+  const first = data[0]
+  const last = data[data.length - 1]
+  const min = Math.min(...data.map((d) => d.free))
+  const max = Math.max(...data.map((d) => d.free))
+  const span = last.at - first.at
+  if (span <= 0) return null
+  const points = data.map((day) => ({
+    ...day,
+    x: 8 + (544 * (day.at - first.at)) / span,
+    y: max === min ? 45 : 80 - (70 * (day.free - min)) / (max - min),
+  }))
+  const line = points
+    .map((d, i) => {
+      const consecutive = i > 0 && Date.parse(d.date) - Date.parse(points[i - 1].date) === 86400000
+      return (consecutive ? 'L' : 'M') + d.x + ' ' + d.y
+    })
+    .join(' ')
+  return (
+    <figure className="wx-trend">
+      <figcaption>
+        <span>{ui.t('Free space change', '可用空间变化')}</span>
+        <b className={last.free < first.free ? 'wx-loss' : ''}>{signed(ui, last.free - first.free)}</b>
+      </figcaption>
+      <svg viewBox="0 0 560 90" role="img" aria-label={ui.t('Daily free space', '每日可用空间')}>
+        <path d="M8 10H552M8 45H552M8 80H552" stroke="var(--line)" strokeDasharray="3 5" />
+        <path d={line} stroke="var(--accent)" strokeWidth="2" fill="none" strokeLinejoin="round" />
+        {points.map((d) => (
+          <circle key={d.date} cx={d.x} cy={d.y} r={d.at === last.at ? 4 : 2.4} fill="var(--accent)">
+            <title>
+              {d.date} · {ui.format(d.free)}
+            </title>
+          </circle>
+        ))}
+      </svg>
+      <div>
+        <span>
+          {first.date} · {ui.format(first.free)}
+        </span>
+        <span>
+          {last.date} · {ui.format(last.free)}
+        </span>
+      </div>
+    </figure>
+  )
+}
 function WeatherPanel({
   ui,
   v,
@@ -425,6 +484,7 @@ function WeatherPanel({
     ref.current?.showModal()
   }, [])
   const { t, format, volumes } = ui
+  const inFolder = ui.root !== v.root && ui.root.toLowerCase().startsWith(v.root.toLowerCase())
   const Icon = skies[v.sky]
   const target =
     v.alert || v.anomaly || v.sky === 'storm' || v.sky === 'downpour'
@@ -487,6 +547,27 @@ function WeatherPanel({
                 eta(ui, v)}
           </p>
           <Forecast ui={ui} v={v} />
+          <label className="wx-threshold">
+            {t('Warn if projected to fill within', '预计耗尽预警')}
+            <select
+              value={ui.settings.warnDays ?? 7}
+              onChange={(e) => void ui.save({ warnDays: Number(e.target.value) })}
+            >
+              {[1, 3, 5, 7, 14, 30].map((n) => (
+                <option key={n} value={n}>
+                  {n + (n === 1 ? t(' day', ' 天') : t(' days', ' 天'))}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!v.forecast.length && v.recording && (
+            <p>
+              {t(
+                'Forecasts require 5 observed days spanning at least 84 hours. A gap longer than 7 days restarts collection.',
+                '至少观测 5 天，首尾相隔 84 小时后开始预测。单次间隔超过 7 天后重新积累。',
+              )}
+            </p>
+          )}
           <p>
             {t(
               'The local estimate uses recent observations. A large download, cleanup or disconnected drive can change the outlook.',
@@ -498,13 +579,46 @@ function WeatherPanel({
             disabled={ui.busy}
             onClick={() => {
               close()
-              changeRoot(v.root)
-              ui.go(target)
+              if (!inFolder) changeRoot(v.root)
+              navigate(target, { recentAfter: v.anomaly ? v.at - 48 * 3600 : null })
             }}
           >
             {advice(ui, v)}
             <ArrowUpRight />
           </button>
+          <div className="wx-tools">
+            {inFolder && <span>{t('Current folder', '当前文件夹')}</span>}
+            {(['cleanup', 'organizer', 'migration'] as const).map((view) => (
+              <button
+                key={view}
+                className="btn"
+                disabled={ui.busy}
+                onClick={() => {
+                  close()
+                  if (!inFolder) changeRoot(v.root)
+                  ui.go(view)
+                }}
+              >
+                {view === 'cleanup'
+                  ? t('Cleanup', '安全清理')
+                  : view === 'organizer'
+                    ? t('Organize', '智能整理')
+                    : t('Migrate', '文件迁移')}
+              </button>
+            ))}
+            {inFolder && (
+              <button
+                className="btn"
+                disabled={ui.busy}
+                onClick={() => {
+                  close()
+                  changeRoot(v.root)
+                }}
+              >
+                {t('View drive ', '查看整盘 ') + leaf(v.root)}
+              </button>
+            )}
+          </div>
         </>
       )}
       {tab === 'all' &&
@@ -538,6 +652,7 @@ function WeatherPanel({
             <p>{unavailable(ui, v)}</p>
           ) : (
             <>
+              <HistoryTrend ui={ui} v={v} />
               <p>
                 {t('Last observation on each recorded day · free space', '每日最后一次观测 · 剩余空间')}
               </p>
@@ -589,7 +704,13 @@ export function Weather({ ui }: { ui: UI }) {
           <div className="wx-title">
             <Wind size={17} />
             {t('Disk Weather', '磁盘天气')}
-            <span>{leaf(v.root)}</span>
+            <button
+              className="wx-drive-select"
+              aria-label={t('Switch weather drive', '切换天气磁盘')}
+              onClick={() => open('all')}
+            >
+              {leaf(v.root)} <ChevronRight size={12} />
+            </button>
           </div>
           <div className="wx-state">
             <Icon size={30} strokeWidth={1.6} />
@@ -607,9 +728,11 @@ export function Weather({ ui }: { ui: UI }) {
           <span>
             {v.anomaly
               ? t('Weather warning · ', '气象预警 · ')
-              : v.alert
-                ? t('Usage warning · ', '用量预警 · ')
-                : ''}
+              : v.depletion_alert
+                ? t('Outlook warning · ', '耗尽预警 · ')
+                : v.alert
+                  ? t('Usage warning · ', '用量预警 · ')
+                  : ''}
             {advice(ui, v)}
           </span>
         </button>

@@ -2,11 +2,11 @@ name: Windows Release Artifacts
 on:
   workflow_dispatch:
     inputs:
-      windows_safety_reviewed:
-        description: 'Confirm native Windows checklist including NTFS, recovery and unattended operations has passed'
-        type: boolean
-        default: false
+      approved_features:
+        description: 'Only features validated on NTFS for this commit. Comma-separated: migration,finalize,purge,system,auto,organize,recycle. Leave blank to lock.'
+        type: string
         required: false
+        default: ''
   push:
     tags: ['v*']
 
@@ -46,9 +46,11 @@ jobs:
       - run: npm ci --no-audit
       - name: Build unsigned x64 NSIS and WiX installers
         env:
-          DISKSHELF_NATIVE_REVIEWED: ${{ inputs.windows_safety_reviewed && '1' || '0' }}
+          DISKSHELF_REVIEWED: ${{ inputs.approved_features }}
         shell: pwsh
         run: |
+          if ($env:DISKSHELF_REVIEWED -and $env:DISKSHELF_REVIEWED -notmatch '^(migration|finalize|purge|system|auto|organize|recycle)(,(migration|finalize|purge|system|auto|organize|recycle))*$') { throw 'Invalid capability list' }
+          "APPROVED=$env:DISKSHELF_REVIEWED" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Path build-logs
           npm run tauri -- build --target x86_64-pc-windows-msvc --bundles nsis,msi -- --locked 2>&1 | Tee-Object -FilePath build-logs/tauri.log
           exit $LASTEXITCODE
@@ -68,7 +70,7 @@ jobs:
           }
           Copy-Item release-kit/RELEASE_NOTES.md,INSTALL.zh-CN.md,LICENSE,THIRD_PARTY_NOTICES.md,THIRD_PARTY_LICENSES.txt $out.FullName
           @("DiskShelf v$env:VERSION (Windows x64, unsigned)", "Commit $env:GITHUB_SHA",
-            "Windows safety review confirmed: ${{ inputs.windows_safety_reviewed == true }}", "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
+            "Approved Windows features: $env:APPROVED", "Run $env:GITHUB_RUN_ID", "Node $(node -v)", "$(rustc -V)") |
             Set-Content release-files/BUILD.txt -Encoding utf8NoBOM
           $hashes = Get-ChildItem release-files -File | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

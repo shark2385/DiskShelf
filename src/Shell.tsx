@@ -342,7 +342,7 @@ export function Shell({ ui, children }: { ui: UI; children: ReactNode }) {
           </>
         )}
         <span className="divider" />
-        v1.0.2
+        v1.0.3
       </footer>
       {message && (
         <button className="toast" role="status" onClick={() => useNav.setState({ message: '' })}>

@@ -103,7 +103,7 @@ Signature verification: ok
 Signature Index: 1
 
 Message digest algorithm  : SHA256
-Current message digest    : C2A11708E5479F45336BB0B7998422D640D7FB533C7F0000:error:10800075:PKCS7 routines:PKCS7_verify:certificate verify error:../crypto/pkcs7/pk7_smime.c:298:Verify error: self-signed certificate
+Current message digest    : C2A11708E5479F45336BB0B7998422D640173B04917F0000:error:10800075:PKCS7 routines:PKCS7_verify:certificate verify error:../crypto/pkcs7/pk7_smime.c:298:Verify error: self-signed certificate
 9478EBC56C7C6857418A116162EB17D6
 Calculated message digest : C2A11708E5479F45336BB0B7998422D69478EBC56C7C6857418A116162EB17D6
 

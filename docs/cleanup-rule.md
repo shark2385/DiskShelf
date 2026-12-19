@@ -1,14 +1,15 @@
-# Cleanup rules · 安全清理
+# 清理范围与恢复 · Cleanup policy
 
-| Scope | Direct child | Minimum age | Supplied package |
+| Windows 位置 | 直接子文件 | 最短时间 | 交付版 |
 | --- | --- | --- | --- |
-| Current user's LocalAppData / Temp | .tmp | 7 days | Manual quarantine |
-| Current user's LocalAppData / D3DSCache | .cache, .bin, .idx | 30 days | Manual quarantine |
-| Windows directory / Temp | .tmp | 7 days | Preview, execution locked |
-| Scheduled user Temp | .tmp | 30 days | Locked pending native review |
+| LocalAppData / Temp | .tmp | 7 天 | 手动隔离 |
+| LocalAppData / D3DSCache | .cache, .bin, .idx | 30 天 | 手动隔离 |
+| AMD / DxCache、DxcCache | .bin | 30 天 | 单独勾选 |
+| NVIDIA / DXCache | .nvph | 30 天 | 单独勾选 |
+| Chrome、Edge 默认配置的 Cache / Cache_Data | 特定名称和文件头的缓存条目 | 30 天 | 单独勾选 |
+| Windows / Temp | .tmp | 7 天 | 禁用写入 |
+| 定时清理用户 Temp | .tmp | 30 天 | 禁用自动变更 |
 
-The user Temp folder comes from the Windows Known Folder API. Arbitrary TEMP environment assignments cannot authorize cleanup. Only ordinary files whose inspected type remains Other are eligible. Recognized documents, protected or excluded paths, linked or redirected items, other owners and unavailable files are refused. Access checks run again before a change. No recursive cache purge, browser data removal, Windows Update cleanup, registry edits or elevation.
+仅使用系统已知目录，检查父目录、文件身份、所有权、权限、内容类型和链接状态。跳过浏览器凭据、历史、书签、配置和其他目录。请先关闭占用缓存的程序。自动操作每次最多 50 项、256 MiB，绝不自动永久删除。
 
-In a reviewed native build an authorized interval job can quarantine at most 50 files totaling at most 256 MiB per run. It considers at most 500 indexed candidates. The schedule runs while the app is open. Automatic permanent deletion is never allowed.
-
-隔离在文件原父目录的 .DiskShelf-Vault 中保留实体，名称由卷和文件标识组成。目录属于普通文件夹，系统临时文件清理工具可能移除其中内容。请尽快确认或恢复。隔离不会释放文件占用。实际可用空间变化由系统前后读数得出，可能包含其他进程的活动。恢复要求原位置存在、无冲突，且身份和内容仍一致。
+Maintenance quarantine uses LocalAppData/DiskShelf/.DiskShelf-Vault outside the cache. Manual quarantine of ordinary files uses a reserved .DiskShelf-Vault in the original parent. Keep these folders and the application's local database for recovery. A same-volume move does not reclaim file contents. Reported free-space changes come from OS readings and may include other processes.
