@@ -9,14 +9,16 @@ pub(super) fn own_fixture(file: &Path) {
     // of its individual account. Keep the production owner check strict;
     // assign only this test-created source to the runner's individual SID.
     if platform::check_owner(&File::open(file).unwrap()).is_err() {
+        // Rust accepts either separator, but takeown expects native paths.
+        let native_path = file.to_str().unwrap().replace('/', "\\");
         let output = std::process::Command::new("takeown.exe")
             .arg("/F")
-            .arg(file)
+            .arg(&native_path)
             .output()
             .unwrap();
         assert!(
             output.status.success(),
-            "could not take ownership of test fixture: {} {}",
+            "could not take ownership of test fixture {native_path}: {} {}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
