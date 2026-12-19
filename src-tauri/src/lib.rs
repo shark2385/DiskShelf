@@ -430,12 +430,28 @@ fn check_local(path: &Path, dir: bool) -> Result<()> {
 /// Installed-build diagnostic. Never accepts a path or an operation from IPC.
 pub fn verify_embedded_scan() -> Result<()> {
     let sandbox = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let dir = sandbox.path().join("磁盘检查");
+    // Windows TEMP may use a DOS short name. The scanner intentionally
+    // checks the full opened-file path against the requested path; use the
+    // private fixture's long spelling without relaxing that handle check.
+    #[cfg(windows)]
+    let canonical = sandbox.path().canonicalize().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let sandbox_path = {
+        let name = canonical
+            .to_str()
+            .ok_or("Unsupported diagnostic folder name")?;
+        let local = Path::new(name.strip_prefix(r"\\?\").unwrap_or(name));
+        check_local(local, true)?;
+        local
+    };
+    #[cfg(not(windows))]
+    let sandbox_path = sandbox.path();
+    let dir = sandbox_path.join("磁盘检查");
     std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
     let sample = dir.join("只读检查.txt");
     let bytes = b"DiskShelf read-only installation check";
     std::fs::write(&sample, bytes).map_err(|e| e.to_string())?;
-    let service = Arc::new(Service::new(sandbox.path().join("local"), None)?);
+    let service = Arc::new(Service::new(sandbox_path.join("local"), None)?);
     let root = service.grant_folder(&dir)?;
     service.start(root.clone(), "scan".into())?;
     let limit = std::time::Instant::now() + std::time::Duration::from_secs(40);
@@ -450,12 +466,21 @@ pub fn verify_embedded_scan() -> Result<()> {
         }
         std::thread::sleep(std::time::Duration::from_millis(30));
     }
-    if !service
-        .history(&root)?
+    let history = service.history(&root)?;
+    let snapshot = &history
         .first()
-        .is_some_and(|h| h.snapshot.files == 1 && h.snapshot.bytes == bytes.len() as u64)
-        || std::fs::read(&sample).map_err(|e| e.to_string())? != bytes
-    {
+        .ok_or("Installed scan did not produce a snapshot")?
+        .snapshot;
+    if snapshot.files != 1 || snapshot.bytes != bytes.len() as u64 || snapshot.skipped != 0 {
+        return Err(format!(
+            "Installed scan expected one {}-byte file; found {} files, {} bytes, {} skipped",
+            bytes.len(),
+            snapshot.files,
+            snapshot.bytes,
+            snapshot.skipped
+        ));
+    }
+    if std::fs::read(&sample).map_err(|e| e.to_string())? != bytes {
         return Err("Installed scan did not preserve the test file".into());
     }
     Ok(())
