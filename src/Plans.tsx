@@ -1,5 +1,6 @@
+import { Rules } from './Rules'
 import { review, RecoveryList, CleanupTargets } from './Actions'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -31,7 +32,15 @@ import {
   ShieldPlus,
   X,
 } from 'lucide-react'
-import { api, type Duplicate, type Plan, type PlanItem, type PlanRequest, type UI } from './model'
+import {
+  api,
+  type Duplicate,
+  type DuplicatePage,
+  type Plan,
+  type PlanItem,
+  type PlanRequest,
+  type UI,
+} from './model'
 import { color } from './format'
 import './plans.css'
 
@@ -79,6 +88,7 @@ function FileMark({ path, kind }: { path: string; kind?: string }) {
 
 function reasonText(reason: string, t: T) {
   const labels: Record<string, string> = {
+    system_temp: t('System temporary file', '系统临时文件'),
     temp_expired: t('Expired temporary or cache file', '过期临时文件或缓存'),
     not_eligible: t('Outside the cleanup rule', '未满足清理规则'),
     protected: t('Protected location', '受保护的位置'),
@@ -196,14 +206,14 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
   const { t, mask, format, root, selection, settings } = ui
   const [offset, setOffset] = useState(0)
   const [revision, refresh] = useState(0)
-  const [omitted, omit] = useState(new Set<string>())
+  const [choices, choose] = useState<Map<string, PlanItem>>()
   const [excluded, exclude] = useState(new Set<string>())
   const [expanded, expand] = useState<string>()
   const header = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState<Plan>()
   const [error, setError] = useState(false)
   const cleanup = mode === 'cleanup'
-  const protection = JSON.stringify(settings.protected)
+  const protection = JSON.stringify([settings.protected, settings.excluded])
   useEffect(() => {
     let active = true
     setPage(undefined)
@@ -222,24 +232,34 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
   }, [root, group, target, mode, selection, offset, revision, protection])
 
   const excludedByFolder = (path: string) => [...excluded].some((prefix) => path.startsWith(prefix))
+  const [keepBoth, setBoth] = useState(false)
   const canCheck = (item: PlanItem) =>
-    !item.conflict &&
-    item.risk !== 'blocked' &&
-    (!cleanup || item.risk === 'low') &&
+    ((!item.conflict && item.risk !== 'blocked') || (item.conflict && keepBoth && !cleanup)) &&
+    (!cleanup || item.risk === 'low' || item.risk === 'medium') &&
+    (item.reason !== 'system_temp' || settings._caps?.system === true) &&
     !excludedByFolder(item.path)
   const rows = page?.items || []
   const available = rows.filter(canCheck)
-  const selected = available.filter((row) => !omitted.has(row.path))
+  // Only the initial page has defaults. Paging cannot silently opt in more paths.
+  const selected = choices
+    ? [...choices.values()].filter(canCheck)
+    : available.filter((row) => !cleanup || row.risk === 'low')
+  const checkedPaths = new Set(selected.map((row) => row.path))
+  const checkedHere = available.filter((row) => checkedPaths.has(row.path)).length
   const selectedBytes = selected.reduce((n, row) => n + row.bytes, 0)
   const destination =
     target && ui.volumes.find((v) => target.toLowerCase().startsWith(v.root.toLowerCase()))
   const toggle = (items: PlanItem[], include: boolean) => {
-    const next = new Set(omitted)
-    for (const { path } of items) {
-      if (include) next.delete(path)
-      else next.add(path)
+    const next = new Map(selected.map((row) => [row.path, row]))
+    for (const item of items) {
+      if (include) next.set(item.path, item)
+      else next.delete(item.path)
     }
-    omit(next)
+    if (next.size > 2000) {
+      ui.notify(t('Review up to 2,000 files at a time.', '每批最多可核对 2,000 个文件。'))
+      return
+    }
+    choose(next)
   }
   const protect = (path: string) =>
     act(ui, async () => {
@@ -256,27 +276,43 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
               {cleanup && page.total > pageSize && 'bytes' in page && typeof page.bytes === 'number' && (
                 <>
                   {' '}
-                  · {format(page.bytes)} {t('eligible across all pages', '全部页面可选估算')}
+                  · {format(page.bytes)} {t('total candidates', '全部候选项估算')}
                 </>
               )}
             </span>
           )}
         </h2>
         <div className="dp-tools">
-          {(omitted.size > 0 || excluded.size > 0) && (
+          {!cleanup && (
+            <label className="dp-link">
+              <input
+                type="checkbox"
+                checked={keepBoth}
+                onChange={(e) => {
+                  setBoth(e.target.checked)
+                  choose(new Map())
+                }}
+              />
+              {t('Keep both on conflict', '同名保留两份')}
+            </label>
+          )}
+          {(selected.length > 0 || excluded.size > 0) && (
             <button
               className="dp-link"
               onClick={() => {
-                omit(new Set())
+                choose(new Map())
                 exclude(new Set())
               }}
             >
-              {t('Reset selection', '重置勾选')}
+              {t('Clear checks', '清空勾选')}
             </button>
           )}
           <button
             className="btn icon"
-            onClick={() => refresh(revision + 1)}
+            onClick={() => {
+              choose(new Map())
+              refresh(revision + 1)
+            }}
             aria-label={t('Refresh preview', '刷新预览')}
             title={t('Refresh preview', '刷新预览')}
           >
@@ -318,7 +354,7 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
         <>
           <div className="dp-summary" aria-live="polite">
             <span>
-              {page.total > pageSize && t('This page · ', '本页 · ')}
+              {page.total > pageSize && t('All pages · ', '跨页合计 · ')}
               {count(selected.length)} {t('selected', '项已选')}
             </span>
             <strong>{format(selectedBytes)}</strong>
@@ -331,19 +367,49 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
               )}
               {count(rows.length - available.length)} {t('skipped', '项跳过')}
             </span>
-            <button
-              className="btn primary"
-              disabled={
-                !selected.length ||
-                ui.busy ||
-                (!settings._reviewed &&
-                  (mode === 'migrate' ||
-                    (cleanup && selected.some((x) => /\\windows\\temp\\/i.test(x.path)))))
-              }
-              onClick={() => review({ mode, paths: selected.map((x) => x.path), target, group })}
-            >
-              {t('Review changes', '预览变更')}
-            </button>
+            {mode === 'migrate' && (
+              <button
+                className="btn primary"
+                disabled={
+                  !selected.length || ui.busy || !!(destination && selectedBytes > destination.free)
+                }
+                onClick={() =>
+                  review({
+                    mode: 'copy',
+                    paths: selected.map((x) => x.path),
+                    target,
+                    group,
+                    keep_both: keepBoth,
+                  })
+                }
+              >
+                {t('Review verified copy', '预览校验复制')}
+              </button>
+            )}
+            {(mode !== 'migrate' || settings._caps?.migration) && (
+              <button
+                className="btn primary"
+                disabled={
+                  !selected.length ||
+                  ui.busy ||
+                  (mode === 'migrate' && !settings._caps?.migration) ||
+                  (!!destination && selectedBytes > destination.free)
+                }
+                onClick={() =>
+                  review({
+                    mode,
+                    paths: selected.map((x) => x.path),
+                    target,
+                    group,
+                    keep_both: keepBoth,
+                  })
+                }
+              >
+                {mode === 'migrate'
+                  ? t('Review migration', '预览迁移')
+                  : t('Review changes', '预览变更')}
+              </button>
+            )}
           </div>
           {!cleanup && !selection.length && page.total > pageSize && (
             <p className="dp-caveat">
@@ -367,10 +433,10 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
               <input
                 type="checkbox"
                 aria-label={t('Select all eligible files on this page', '全选本页可选文件')}
-                checked={!!available.length && available.length === selected.length}
+                checked={!!available.length && available.length === checkedHere}
                 disabled={!available.length}
                 ref={(el) => {
-                  if (el) el.indeterminate = selected.length > 0 && selected.length < available.length
+                  if (el) el.indeterminate = checkedHere > 0 && checkedHere < available.length
                 }}
                 onChange={(e) => toggle(available, e.target.checked)}
               />
@@ -382,8 +448,13 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
             {rows.map((item, i) => {
               const { path, risk, reason, conflict } = item
               const open = expanded === path
-              const checked = canCheck(item) && !omitted.has(path)
-              const why = reasonText(conflict ? 'conflict' : reason, t)
+              const checked = canCheck(item) && checkedPaths.has(path)
+              const locked = reason === 'system_temp' && !settings._caps?.system
+              const why = locked
+                ? t('System Temp locked', '系统临时目录已锁定')
+                : conflict && keepBoth
+                  ? t('Numbered copy', '按序号保留')
+                  : reasonText(conflict ? 'conflict' : reason, t)
               const filename = settings.privacy
                 ? t('File ', '文件 ') + count(offset + i + 1)
                 : nameOf(path)
@@ -421,12 +492,20 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
                         )}
                       </span>
                       <span className="dp-size">{format(item.bytes)}</span>
-                      <span className={'dp-risk dp-' + risk}>
-                        {risk === 'low'
-                          ? t('Low', '低风险')
-                          : risk === 'blocked'
-                            ? t('Blocked', '禁止')
-                            : t('Review', '需确认')}
+                      <span
+                        className={
+                          'dp-risk dp-' + (locked ? 'blocked' : risk === 'medium' ? 'review' : risk)
+                        }
+                      >
+                        {locked
+                          ? t('Locked', '已锁定')
+                          : risk === 'medium'
+                            ? t('Medium', '中风险')
+                            : risk === 'low'
+                              ? t('Low', '低风险')
+                              : risk === 'blocked'
+                                ? t('Blocked', '禁止')
+                                : t('Review', '需确认')}
                       </span>
                       <ChevronDown size={14} className="dp-chevron" />
                     </button>
@@ -491,6 +570,7 @@ function Preview({ ui, group, target, mode }: Props & Pick<PlanRequest, 'group' 
           limit={pageSize}
           total={page.total}
           set={(n) => {
+            choose(new Map(selected.map((row) => [row.path, row])))
             setOffset(n)
             expand(undefined)
             header.current?.scrollIntoView({ block: 'start' })
@@ -585,7 +665,7 @@ function Planner({ ui }: Props) {
             <div className="dp-rule">
               <ShieldCheck size={19} />
               <span>
-                {t('Temp or DirectX cache', '临时文件或 DirectX 缓存')}
+                {t('Temp and app caches', '临时文件与应用缓存')}
                 <small>{t('7 / 30 days', '7 / 30 天')}</small>
               </span>
             </div>
@@ -625,8 +705,8 @@ function Planner({ ui }: Props) {
             <p>
               <code>temp_expired</code> ·{' '}
               {t(
-                'User and system Temp folders allow .tmp files aged 7+ days. DirectX cache allows .cache, .bin and .idx aged 30+ days. Direct children only. Links and protected files are skipped.',
-                '用户和系统 Temp 仅检查至少 7 天的 .tmp，DirectX 缓存仅检查至少 30 天的 .cache、.bin 和 .idx。仅检查第一层，跳过链接和保护文件。',
+                'Temp files need to be at least 7 days old. DirectX, AMD, NVIDIA, Chrome and Edge cache entries require 30 days. Medium-risk items require manual selection. Links and protected files are skipped.',
+                '临时文件至少保留 7 天。DirectX、AMD、NVIDIA、Chrome 和 Edge 指定缓存至少保留 30 天。中风险项需手动勾选，跳过链接与受保护文件。',
               )}
             </p>
           </details>
@@ -659,17 +739,18 @@ function Planner({ ui }: Props) {
         )}
       </div>
       {cleanup && <CleanupTargets ui={ui} />}
+      {mode === 'organize' && <Rules ui={ui} />}
       <PreviewNote ui={ui} />
-      {!ui.settings._reviewed && (migration || cleanup) && (
+      {((migration && !ui.settings._caps?.migration) || (cleanup && !ui.settings._caps?.system)) && (
         <p className="muted">
           {migration
             ? t(
-                'Migration is locked pending Windows verification of NTFS streams. You can check names and available space.',
-                '迁移执行已锁定，等待 Windows 上的 NTFS 数据流验证。可以先核对文件名和剩余空间。',
+                'Verified copy keeps the original and checks SHA-256. Removing the source after migration is locked pending Windows checks.',
+                '可跨盘复制并校验 SHA-256。当前保留原文件，迁移后移除源文件仍待 Windows 安全验证。',
               )
             : t(
-                'System Temp changes are locked pending Windows verification. Review user Temp or DirectX cache separately. Quarantine uses the original disk.',
-                '系统 Temp 变更等待 Windows 验证，已锁定。可单独扫描用户临时目录或 DirectX 缓存。同盘隔离不释放空间。',
+                'System Temp changes are locked pending Windows verification. User Temp and app caches can be reviewed independently. Same-drive quarantine does not release space.',
+                '系统 Temp 变更等待 Windows 验证，已锁定。可单独核对用户临时目录及应用缓存。同盘隔离不释放空间。',
               )}
         </p>
       )}
@@ -697,7 +778,16 @@ function Planner({ ui }: Props) {
         </Notice>
       ) : (
         <Preview
-          key={JSON.stringify([target, group, selection, snapshot.at])}
+          key={JSON.stringify([
+            root,
+            mode,
+            target,
+            group,
+            selection,
+            snapshot.at,
+            ui.settings.protected,
+            ui.settings.excluded,
+          ])}
           ui={ui}
           group={group}
           target={target}
@@ -710,7 +800,7 @@ function Planner({ ui }: Props) {
 
 function MatchGroup({
   ui,
-  data,
+  data: initial,
   index,
   keep,
   onKeep,
@@ -722,6 +812,26 @@ function MatchGroup({
 }) {
   const { t, settings, format, date, mask } = ui
   const [offset, setOffset] = useState(0)
+  const [data, setData] = useState(initial)
+  const [pending, setPending] = useState(false)
+  const paged = initial.count > 11
+  const fetchPage = async (next: number) => {
+    if (pending) return
+    setPending(true)
+    try {
+      const page = await api.duplicates(ui.root, next, 'savings', initial.hash)
+      const group = page.items[0]
+      if (!group || group.hash !== initial.hash) throw Error()
+      setData(group)
+      setOffset(next)
+    } catch {
+      ui.notify(
+        t('Cannot read this page. Check duplicates again.', '无法读取该页，请重新检测重复文件。'),
+      )
+    } finally {
+      setPending(false)
+    }
+  }
   const id = useId()
   const limit = 10
   const hidden = settings.privacy
@@ -734,15 +844,14 @@ function MatchGroup({
           {count(index)}
         </h3>
         <span>
-          {count(data.items.length)} {t('files', '个文件')} · {format(data.items[0].bytes)}{' '}
-          {t('each', '/ 个')}
+          {count(data.count)} {t('files', '个文件')} · {format(data.items[0].bytes)} {t('each', '/ 个')}
         </span>
         <strong className="dp-push">
-          {format(data.savings)} {t('potential', '预计可节省')}
+          {format(initial.savings)} {t('potential', '预计可节省')}
         </strong>
         <button
           className="btn"
-          disabled={ui.busy || !keep}
+          disabled={ui.busy || pending || !keep}
           onClick={() =>
             review({
               mode: 'duplicate',
@@ -754,19 +863,37 @@ function MatchGroup({
             })
           }
         >
-          {t('Isolate extra copies', '隔离重复副本')}
+          {paged
+            ? t('Isolate shown extras', '隔离本页多余副本')
+            : t('Isolate extra copies', '隔离重复副本')}
         </button>
       </div>
+      {paged && (
+        <p className="dp-note">
+          {t(
+            'This group spans several pages. The first copy stays pinned and protected. Actions only affect the displayed extras.',
+            '此组分多页显示。首份文件始终置顶保留，仅隔离当前页的其他副本。',
+          )}
+        </p>
+      )}
       <div role="radiogroup" aria-label={t('Choose a copy to keep', '选择要保留的副本')}>
-        {data.items.slice(offset, offset + limit).map((entry, i) => {
+        {data.items.map((entry, i) => {
           const retained = keep === entry.path
           return (
             <div className="dp-copy-row" key={entry.path}>
               <label>
-                <input type="radio" name={id} checked={retained} onChange={() => onKeep(entry.path)} />
+                <input
+                  type="radio"
+                  name={id}
+                  disabled={paged}
+                  checked={retained}
+                  onChange={() => onKeep(entry.path)}
+                />
                 <FileMark path="" kind={hidden ? 'other' : entry.kind} />
                 <span className="dp-stack">
-                  <strong>{hidden ? t('Copy ', '副本 ') + count(offset + i + 1) : entry.name}</strong>
+                  <strong>
+                    {hidden ? t('Copy ', '副本 ') + count(i === 0 ? 1 : offset + i + 1) : entry.name}
+                  </strong>
                   <small title={mask(entry.path)}>{mask(entry.path)}</small>
                 </span>
                 {retained && (
@@ -782,7 +909,7 @@ function MatchGroup({
           )
         })}
       </div>
-      <Pager offset={offset} total={data.items.length} limit={limit} set={setOffset} t={t} />
+      <Pager offset={offset} total={data.count - 1} limit={limit} set={(n) => void fetchPage(n)} t={t} />
       {!hidden && (
         <details className="dp-policy">
           <summary>SHA-256 · {data.hash.slice(0, 12)}…</summary>
@@ -797,9 +924,9 @@ function MatchGroup({
 
 function Duplicates({ ui }: Props) {
   const { root, snapshot, status, busy, t, format, mask } = ui
-  const [groups, setGroups] = useState<Duplicate[]>()
+  const [page, setPage] = useState<DuplicatePage>()
   const [error, setError] = useState(false)
-  const [retained, setRetained] = useState<Record<string, string>>({})
+  const [retained, setRetained] = useState<Record<string, { path: string; delta: number }>>({})
   const [offset, setOffset] = useState(0)
   const [sort, setSort] = useState('savings')
   const header = useRef<HTMLDivElement>(null)
@@ -808,15 +935,20 @@ function Duplicates({ ui }: Props) {
   const revision = here ? status.state : 'idle'
   const limit = 6
   useEffect(() => {
-    let active = true
-    setGroups(undefined)
     setOffset(0)
+    setRetained({})
+  }, [root, snapshot?.at, running])
+  useEffect(() => {
+    let active = true
+    setPage(undefined)
     setError(false)
     if (snapshot && !running) {
       api
-        .duplicates(root)
+        .duplicates(root, offset, sort)
         .then((result) => {
-          if (active) setGroups(result.filter((g) => g.items.length > 1))
+          if (!active) return
+          if (offset > 0 && result.items.length === 0) setOffset(0)
+          else setPage(result)
         })
         .catch(() => {
           if (active) setError(true)
@@ -825,32 +957,10 @@ function Duplicates({ ui }: Props) {
     return () => {
       active = false
     }
-  }, [root, snapshot?.at, running, revision])
-  const sorted = useMemo(
-    () =>
-      (groups || [])
-        .map((g) => {
-          const keep = g.items.find((e) => e.path === retained[g.hash])
-          if (!keep) return g
-          return {
-            ...g,
-            savings: g.items.reduce((sum, e) => sum + (e === keep ? 0 : (e.allocated ?? 0)), 0),
-          }
-        })
-        .sort((a, b) => (sort === 'copies' ? b.items.length - a.items.length : b.savings - a.savings)),
-    [groups, sort, retained],
-  )
-  const { copies, savings } = useMemo(
-    () =>
-      sorted.reduce(
-        (sum, g) => ({
-          copies: sum.copies + g.items.length - 1,
-          savings: sum.savings + g.savings,
-        }),
-        { copies: 0, savings: 0 },
-      ),
-    [sorted],
-  )
+  }, [root, snapshot?.at, running, revision, offset, sort])
+  const groups = page?.items
+  const copies = page?.copies ?? 0
+  const savings = (page?.savings ?? 0) + Object.values(retained).reduce((n, v) => n + v.delta, 0)
   const start = async () => {
     if (snapshot) await ui.start('duplicates')
     else {
@@ -954,7 +1064,7 @@ function Duplicates({ ui }: Props) {
                 </div>
                 <div>
                   <span>{t('Exact groups', '完全重复组')}</span>
-                  <strong>{count(groups.length)}</strong>
+                  <strong>{count(page?.total ?? 0)}</strong>
                 </div>
               </div>
               <div className="dp-section-head" ref={header}>
@@ -976,23 +1086,27 @@ function Duplicates({ ui }: Props) {
                   <option value="copies">{t('Most copies', '副本最多')}</option>
                 </select>
               </div>
-              {sorted.slice(offset, offset + limit).map((group, i) => (
+              {groups.map((group, i) => (
                 <MatchGroup
                   key={group.hash}
                   ui={ui}
                   index={offset + i + 1}
-                  data={group}
+                  data={{ ...group, savings: group.savings + (retained[group.hash]?.delta ?? 0) }}
                   keep={
-                    group.items.find((item) => item.path === retained[group.hash])?.path ||
+                    group.items.find((item) => item.path === retained[group.hash]?.path)?.path ||
                     group.items[0].path
                   }
-                  onKeep={(path) => setRetained({ ...retained, [group.hash]: path })}
+                  onKeep={(path) => {
+                    const chosen = group.items.find((e) => e.path === path)
+                    const delta = (group.items[0].allocated ?? 0) - (chosen?.allocated ?? 0)
+                    setRetained({ ...retained, [group.hash]: { path, delta } })
+                  }}
                 />
               ))}
               <Pager
                 offset={offset}
                 limit={limit}
-                total={groups.length}
+                total={page?.total ?? 0}
                 set={(n) => {
                   setOffset(n)
                   header.current?.scrollIntoView({ block: 'start' })

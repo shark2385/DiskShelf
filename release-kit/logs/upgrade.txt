@@ -1,0 +1,7 @@
+    DisplayVersion    REG_SZ    1.0.2
+    DisplayVersion    REG_SZ    1.0.3
+NSIS 1.0.2 -> 1.0.3 upgrade and removal verified
+    MsiVersion    REG_SZ    1.0.2
+    MsiVersion    REG_SZ    1.0.3
+MSI 1.0.2 -> 1.0.3 upgrade and removal verified
+X connection to :77 broken (explicit kill or server shutdown).

@@ -1,5 +1,0 @@
-.github/workflows/ci.yml []
-.github/workflows/release.yml []
-Checked npm lock entries and Windows crates: 573
-found 0 vulnerabilities
-records 3324 dependencies 411

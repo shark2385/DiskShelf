@@ -1,12 +1,17 @@
+mod recycle;
 mod shell;
 use diskshelf::{Activity, History, Plan, PlanRequest, Result, Service, Status};
-use ds_engine::{Duplicate, Page, Query, Volume};
+use ds_engine::{DuplicatePage, Page, Query, Volume};
 use std::sync::Arc;
 use tauri::{Manager, State, WebviewWindow};
 
-// This flag is fixed at compilation. The desktop cannot change it via settings.
-fn native_reviewed() -> bool {
-    cfg!(target_env = "msvc") && option_env!("DISKSHELF_NATIVE_REVIEWED") == Some("1")
+// Each capability requires its own Windows review in the release workflow.
+fn approved(feature: &str) -> bool {
+    cfg!(target_env = "msvc")
+        && option_env!("DISKSHELF_REVIEWED")
+            .unwrap_or("")
+            .split(',')
+            .any(|s| s.trim() == feature)
 }
 struct Desktop {
     service: Arc<Service>,
@@ -91,9 +96,23 @@ fn status(state: State<'_, Desktop>) -> Result<Status> {
     state.service.status()
 }
 #[tauri::command]
-async fn duplicates(state: State<'_, Desktop>, root: String) -> Result<Vec<Duplicate>> {
+async fn duplicates(
+    state: State<'_, Desktop>,
+    root: String,
+    offset: Option<u64>,
+    sort: Option<String>,
+    hash: Option<String>,
+) -> Result<DuplicatePage> {
     let service = state.service.clone();
-    work(move || service.duplicates(&root)).await
+    work(move || {
+        service.duplicate_page(
+            &root,
+            offset.unwrap_or_default(),
+            sort.as_deref().unwrap_or("savings"),
+            hash.as_deref(),
+        )
+    })
+    .await
 }
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // Flat IPC argument names match the typed frontend contract.
@@ -145,7 +164,19 @@ async fn get_settings(state: State<'_, Desktop>) -> Result<String> {
         )
         .map_err(|_| "Invalid settings")?;
         object.insert("_mica".into(), mica.into());
-        object.insert("_reviewed".into(), native_reviewed().into());
+        let caps = [
+            "auto",
+            "system",
+            "migration",
+            "purge",
+            "recycle",
+            "organize",
+            "finalize",
+        ]
+        .into_iter()
+        .map(|k| (k.to_string(), approved(k).into()))
+        .collect::<serde_json::Map<String, serde_json::Value>>();
+        object.insert("_caps".into(), caps.into());
         serde_json::to_string(&object).map_err(|_| "Invalid settings".into())
     })
     .await
@@ -174,21 +205,37 @@ async fn export_report(
     window: WebviewWindow,
     root: String,
     format: String,
+    kind: Option<String>,
+    redact: Option<bool>,
 ) -> Result<bool> {
     let service = state.service.clone();
     work(move || {
         if !matches!(format.as_str(), "csv" | "json") {
             return Err("Unsupported report type".into());
         }
+        let kind = kind.as_deref().unwrap_or("scan");
+        if !matches!(
+            kind,
+            "scan"
+                | "duplicates"
+                | "operations"
+                | "cleanup"
+                | "migration"
+                | "recovery"
+                | "weather"
+                | "history"
+        ) {
+            return Err("Unsupported report type".into());
+        }
         let destination = rfd::FileDialog::new()
             .set_parent(&window)
-            .set_file_name(format!("DiskShelf-scan.{format}"))
+            .set_file_name(format!("DiskShelf-{kind}.{format}"))
             .add_filter(format.to_uppercase(), &[format.as_str()])
             .save_file();
         let Some(file) = destination else {
             return Ok(false);
         };
-        service.export_to(&root, &format, &file)?;
+        service.export_report_to(&root, &format, kind, redact.unwrap_or(false), &file)?;
         Ok(true)
     })
     .await
@@ -207,14 +254,20 @@ fn approve(msg: String) -> bool {
 #[tauri::command]
 async fn prepare_changes(state: State<'_, Desktop>, request: Request) -> Result<Proposal> {
     let service = state.service.clone();
-    if !native_reviewed()
-        && (matches!(request.mode.as_str(), "purge" | "migrate")
-            || (request.mode == "cleanup"
-                && request
+    let allowed = match request.mode.as_str() {
+        "migrate" => approved("migration"),
+        "purge" => approved("purge"),
+        "finalize" => approved("finalize") && approved("migration"),
+        "cleanup" => {
+            approved("system")
+                || !request
                     .paths
                     .iter()
-                    .any(|p| ds_safety::operations::in_system_temp(std::path::Path::new(p)))))
-    {
+                    .any(|p| ds_safety::operations::in_system_temp(std::path::Path::new(p)))
+        }
+        _ => true,
+    };
+    if !allowed {
         return Err("Disabled until Windows verification / 等待 Windows 安全验证".into());
     }
     work(move || service.prepare_changes(request)).await
@@ -227,7 +280,7 @@ async fn commit_changes(
 ) -> Result<Outcome> {
     let service = state.service.clone();
     work(move||service.commit_changes(token,&phrase,|mode,count,path|{
-        let warning=if mode=="purge" {"永久删除隔离文件，无法撤销。\nPermanently delete the isolated file? This cannot be undone."}
+        let warning=if mode=="copy" {"复制并保留原文件，是否继续？\nCreate verified copies and keep all originals?"}else if mode=="finalize" {"复验目标后永久删除源盘备份，无法撤销。\nVerify the destination and permanently erase the source backup? This cannot be undone."} else if mode=="purge" {"永久删除隔离文件，无法撤销。\nPermanently delete the isolated file? This cannot be undone."}
         else {"确认执行已检查的操作？\nApply these reviewed changes?"};
         approve(format!("{warning}\n\n{mode} · {count}\n{}",path.display()))
     })).await
@@ -256,6 +309,11 @@ async fn cleanup_locations(state: State<'_, Desktop>) -> Result<Vec<String>> {
     work(move || service.cleanup_locations()).await
 }
 #[tauri::command]
+async fn schedules(state: State<'_, Desktop>) -> Result<Vec<Schedule>> {
+    let service = state.service.clone();
+    work(move || service.schedules()).await
+}
+#[tauri::command]
 async fn schedule(state: State<'_, Desktop>) -> Result<Schedule> {
     let service = state.service.clone();
     work(move || service.schedule()).await
@@ -264,9 +322,10 @@ async fn schedule(state: State<'_, Desktop>) -> Result<Schedule> {
 async fn set_schedule(state: State<'_, Desktop>, schedule: Schedule) -> Result<()> {
     let service = state.service.clone();
     work(move||{
-        if schedule.cleanup && !native_reviewed(){return Err("Automatic cleanup disabled".into())}
+
         if schedule.minutes!=0{
-            let note=if schedule.cleanup {"允许自动隔离 30 天以上的用户 .tmp 文件？不会永久删除。\nAllow automatic quarantine of user .tmp files older than 30 days?"}
+            if (schedule.cleanup && !approved("auto")) || (!schedule.pattern.is_empty() && !approved("organize")) {return Err("Automatic changes disabled".into())}
+            let note=if !schedule.pattern.is_empty() {"允许按当前保存的规则在所选目录内自动整理？每次最多 50 项、256 MiB。\nAllow automatic organization inside this folder with the saved rules? Up to 50 items and 256 MiB."}else if schedule.cleanup {"允许自动隔离 30 天以上的用户 .tmp 文件？不会永久删除。\nAllow automatic quarantine of user .tmp files older than 30 days?"}
             else {"仅在应用打开时定时扫描？\nSchedule scans while DiskShelf is open?"};
             if !approve(format!("{note}\n{} min · {}",schedule.minutes,schedule.root)){return Err("Not confirmed".into())}
         }
@@ -285,9 +344,39 @@ async fn open_recycle() -> Result<()> {
 // The runner verifies that the installed WebView can load the embedded UI
 // and call settings, drive discovery and status over the real IPC channel.
 #[tauri::command]
-fn ui_ready(app: tauri::AppHandle) {
+async fn run_in_tray(app: tauri::AppHandle, window: WebviewWindow) -> Result<()> {
+    use tauri::tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    if app.tray_by_id("ds-background").is_none() {
+        let icon = app.default_window_icon().ok_or("No tray icon")?.clone();
+        TrayIconBuilder::with_id("ds-background")
+            .icon(icon)
+            .tooltip("DiskShelf · 点击返回 / Click to restore")
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    let handle = tray.app_handle();
+                    if let Some(window) = handle.get_webview_window("main") {
+                        if window.show().is_ok() {
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                }
+            })
+            .build(&app)
+            .map_err(|e| e.to_string())?;
+    }
+    window.hide().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn ui_ready(app: tauri::AppHandle) {
     if std::env::args_os().any(|arg| arg == "--smoke-test") {
-        app.exit(17); // Distinct from an ordinary user closing the window.
+        let result = work(diskshelf::verify_embedded_scan).await;
+        app.exit(if result.is_ok() { 17 } else { 18 });
     }
 }
 
@@ -335,8 +424,13 @@ pub fn run() {
             std::thread::Builder::new()
                 .name("diskshelf-schedule".into())
                 .spawn(move || {
+                    if let Some(s) = timer.upgrade() {
+                        if let Err(e) = s.reconcile() {
+                            eprintln!("Recovery check: {e}");
+                        }
+                    }
                     while let Some(s) = timer.upgrade() {
-                        if let Err(e) = s.tick_with_policy(native_reviewed()) {
+                        if let Err(e) = s.tick_scheduled(approved("auto"), approved("organize")) {
                             eprintln!("Scheduled scan: {e}");
                         }
                         drop(s);
@@ -364,8 +458,13 @@ pub fn run() {
             cleanup_locations,
             schedule,
             set_schedule,
+            schedules,
+            recycle::recycle_page,
+            recycle::restore_recycled,
+            recycle::empty_recycle,
             recycle_info,
             open_recycle,
+            run_in_tray,
             ui_ready,
             save_weather_card,
             disk_weather,

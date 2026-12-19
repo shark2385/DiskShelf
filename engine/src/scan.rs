@@ -330,7 +330,12 @@ fn finish(
         params![sid, scope],
     )?;
     let types = db::read_types(con, sid)?;
+    con.execute("INSERT INTO directory_summary SELECT ?,count(*) FROM entries WHERE scope=? AND parent=? AND dir",params![sid,scope,root])?;
+    con.execute("INSERT INTO directory_sizes SELECT ?,name,bytes,files FROM entries WHERE scope=? AND parent=? AND dir ORDER BY bytes DESC,name LIMIT 32",params![sid,scope,root])?;
+    let (directory_count, directories) = db::read_directories(con, sid)?;
     Ok(Snapshot {
+        directory_count,
+        directories,
         root: root.into(),
         at,
         bytes: p.bytes,
@@ -374,8 +379,11 @@ pub fn scan(
     con.progress_handler(8192, Some(move || !watcher.running()))?;
     let tx = con.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let key = path_str(root)?;
-    tx.execute("INSERT OR IGNORE INTO roots(path) VALUES(?)", [key])?;
-    let id: i64 = tx.query_row("SELECT id FROM roots WHERE path=?", [key], |r| r.get(0))?;
+    let scope_key = db::scope_key(root)?;
+    tx.execute("INSERT OR IGNORE INTO roots(path) VALUES(?)", [&scope_key])?;
+    let id: i64 = tx.query_row("SELECT id FROM roots WHERE path=?", [&scope_key], |r| {
+        r.get(0)
+    })?;
     let (send, queue) = bounded(128);
     let pool = Pool {
         send,
@@ -405,6 +413,10 @@ pub fn scan(
     fs::read_dir(root)?;
     let snapshot = finish(&tx, id, key, depth, control)?;
     control.check()?;
+    ensure!(
+        db::scope_key(root)? == scope_key,
+        "Drive changed during scan"
+    );
     tx.commit()?;
     Ok(snapshot)
 }

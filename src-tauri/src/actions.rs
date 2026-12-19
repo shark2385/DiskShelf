@@ -1,6 +1,6 @@
 use super::{check_local, engine, lock, Result, Service};
 use ds_safety::operations::{self as ops, Route, Ticket};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
@@ -47,6 +47,8 @@ pub struct Request {
     pub pattern: String,
     pub keep: String,
     pub id: i64,
+    pub ids: Vec<i64>,
+    pub keep_both: bool,
 }
 #[derive(Serialize)]
 pub struct Line {
@@ -80,6 +82,7 @@ pub struct Change {
     pub status: String,
     pub detail: String,
     pub purge: bool,
+    pub finalize: bool,
     pub delta: Option<i64>,
 }
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -89,20 +92,27 @@ pub struct Schedule {
     pub cleanup: bool,
     #[serde(default)]
     pub next: u64,
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub pattern: String,
+    #[serde(default)]
+    pub scope: String,
 }
 struct Batch {
     created: Instant,
     token: usize,
     mode: String,
     root: String,
-    id: i64,
+    ids: Vec<i64>,
+    authority: Option<(i64, String)>,
     items: Vec<Ticket>,
 }
 pub(crate) struct Actions {
     db: Mutex<Connection>,
     pending: Mutex<Option<Batch>>,
     sequence: AtomicUsize,
-    cancel: AtomicBool,
+    pub(crate) cancel: AtomicBool,
     progress: AtomicUsize,
     total: AtomicUsize,
 }
@@ -144,7 +154,36 @@ fn component(name: &str) -> Result<&str> {
     }
     Ok(name)
 }
+fn distinct_target(target: &Path, reserved: &HashSet<String>) -> Result<PathBuf> {
+    let base = target
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or("Invalid name")?;
+    let ext = target
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    for n in 0..=9999 {
+        let p = if n == 0 {
+            target.to_owned()
+        } else {
+            target.with_file_name(format!("{base} ({n}){ext}"))
+        };
+        if !reserved.contains(&p.to_string_lossy().to_lowercase())
+            && std::fs::symlink_metadata(&p)
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+        {
+            return Ok(p);
+        }
+    }
+    Err("Choose a different destination".into())
+}
 impl Service {
+    pub fn with_recycle_guard<T>(&self, run: impl FnOnce(&[PathBuf]) -> Result<T>) -> Result<T> {
+        let _guard = self.idle_guard()?;
+        let _log = lock_journal(&self.folder)?;
+        run(&self.guards()?)
+    }
     pub(crate) fn guards(&self) -> Result<Vec<PathBuf>> {
         let prefs = self.store.preferences()?;
         let mut paths: Vec<_> = prefs
@@ -182,6 +221,7 @@ impl Service {
         source: &Path,
         i: usize,
         guards: &[PathBuf],
+        reserved: &HashSet<String>,
     ) -> Result<Ticket> {
         let root = Path::new(&r.root);
         if !source.starts_with(root)
@@ -205,38 +245,23 @@ impl Service {
             "cleanup" => Route::Maintenance,
             "quarantine" => Route::Isolate,
             "duplicate" => {
+                let key = engine::scope_key(root)?;
                 let ds = lock(&self.duplicates)?;
-                let group = ds
+                let (_, groups) = ds
                     .as_ref()
-                    .filter(|d| d.0 == r.root)
-                    .and_then(|d| {
-                        d.1.iter().find(|g| {
-                            g.items.iter().any(|e| e.path == item.path)
-                                && g.items.iter().any(|e| e.path == r.keep)
-                        })
-                    })
+                    .filter(|(scope, _)| *scope == key)
                     .ok_or("Verify duplicates again")?;
+                let hash = groups
+                    .pair(&item.path, &r.keep)
+                    .map_err(|_| "Verify duplicates again")?;
                 Route::Duplicate {
                     keep: r.keep.clone().into(),
-                    hash: group.hash.clone(),
+                    hash,
                 }
             }
             "move" => Route::Move(target.ok_or("Choose destination")?.join(name)),
-            "rename" => {
-                let stem = source
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .ok_or("Invalid source")?;
-                let mut new_name = component(&r.pattern)?
-                    .replace("{n}", &format!("{:03}", i + 1))
-                    .replace("{name}", stem);
-                component(&new_name)?;
-                if let Some(ext) = source.extension() {
-                    new_name.push('.');
-                    new_name.push_str(&ext.to_string_lossy());
-                }
-                Route::Move(source.with_file_name(new_name))
-            }
+            "rules" => Route::Move(self.rule_target(root, source, &r.pattern)?),
+            "rename" => Route::Move(self.rename_target(source, i, &r.pattern)?),
             "custom" => {
                 if !source
                     .extension()
@@ -251,27 +276,36 @@ impl Service {
                         .join(name),
                 )
             }
-            "organize" | "migrate" => {
+            "organize" | "migrate" | "copy" => {
                 let row = ds_safety::preview(
                     root,
                     &[source.to_owned()],
                     guards,
-                    &r.mode,
+                    if r.mode == "copy" { "migrate" } else { &r.mode },
                     target,
                     &r.group,
                 )
                 .remove(0);
-                if row.risk == "blocked" {
+                if row.risk == "blocked" && !(r.keep_both && row.conflict) {
                     return Err(row.reason);
                 }
                 let to = PathBuf::from(row.target.ok_or("Missing destination")?);
-                if r.mode == "migrate" {
+                if matches!(r.mode.as_str(), "migrate" | "copy") {
                     Route::Migrate(to)
                 } else {
                     Route::Move(to)
                 }
             }
             _ => return Err("Unsupported action".into()),
+        };
+        let route = if r.keep_both {
+            match route {
+                Route::Move(p) => Route::Move(distinct_target(&p, reserved)?),
+                Route::Migrate(p) => Route::Migrate(distinct_target(&p, reserved)?),
+                _ => return Err("Unexpected conflict option".into()),
+            }
+        } else {
+            route
         };
         let ticket =
             Ticket::prepare(root, source, route, guards, &self.actions.cancel).map_err(err)?;
@@ -280,22 +314,43 @@ impl Service {
         }
         Ok(ticket)
     }
-    pub fn prepare_changes(&self, r: Request) -> Result<Proposal> {
+    pub fn prepare_changes(&self, mut r: Request) -> Result<Proposal> {
         let _guard = self.idle_guard()?;
         let a = &self.actions;
         lock(&a.pending)?.take();
         a.cancel.store(false, Ordering::Release);
         a.progress.store(0, Ordering::Release);
+        if r.mode == "rules" && r.paths.is_empty() {
+            self.authorized(&r.root)?;
+            r.paths = self.rule_candidates(&r.root, &r.pattern, 2000)?;
+            if r.paths.is_empty() {
+                return Err("No matching files in this scan / 当前扫描没有匹配的文件".into());
+            }
+        }
         a.total.store(r.paths.len(), Ordering::Release);
         let mut blocked = vec![];
         let mut items = vec![];
-        let undo = matches!(r.mode.as_str(), "restore" | "purge");
+        let undo = matches!(r.mode.as_str(), "restore" | "purge" | "finalize");
         if undo {
-            let ticket = a.ticket(r.id)?;
-            if r.mode == "purge" && (!ticket.can_purge() || ticket.copy.is_some()) {
-                return Err("Purge prohibited".into());
+            if r.ids.is_empty() {
+                r.ids.push(r.id);
             }
-            items.push(ticket);
+            if r.ids.len() > 500
+                || (r.mode != "restore" && r.ids.len() != 1)
+                || r.ids.iter().collect::<HashSet<_>>().len() != r.ids.len()
+            {
+                return Err("Invalid recovery selection".into());
+            }
+            for &id in &r.ids {
+                let ticket = a.ticket(id)?;
+                if r.mode == "purge" && (!ticket.can_purge() || ticket.copy.is_some()) {
+                    return Err("Purge prohibited".into());
+                }
+                if r.mode == "finalize" && !ticket.can_finalize() {
+                    return Err("Backup cannot be released".into());
+                }
+                items.push(ticket);
+            }
         } else {
             self.authorized(&r.root)?;
             check_local(Path::new(&r.root), true)?;
@@ -312,7 +367,7 @@ impl Service {
                 if a.cancel.load(Ordering::Acquire) {
                     return Err("Cancelled".into());
                 }
-                match self.prepare_one(&r, Path::new(p), i, &guards) {
+                match self.prepare_one(&r, Path::new(p), i, &guards, &seen) {
                     Ok(item) => {
                         for path in [Some(&item.source), Some(&item.held), item.copy.as_ref()]
                             .into_iter()
@@ -338,7 +393,9 @@ impl Service {
                 } else {
                     t.source.clone()
                 },
-                target: if undo {
+                target: if r.mode == "finalize" {
+                    t.copy.clone().unwrap_or_default()
+                } else if undo {
                     t.source.clone()
                 } else {
                     t.copy.as_ref().unwrap_or(&t.held).clone()
@@ -353,7 +410,8 @@ impl Service {
             items,
             created: Instant::now(),
             root: r.root,
-            id: r.id,
+            ids: r.ids,
+            authority: None,
         });
         Ok(Proposal {
             token,
@@ -387,6 +445,7 @@ impl Service {
             })
             .ok_or("Preview expired")?;
         if (batch.mode == "purge" && phrase != "DELETE")
+            || (batch.mode == "finalize" && phrase != "RELEASE")
             || !approve(&batch.mode, batch.items.len(), &batch.items[0].source)
         {
             return Err("Not confirmed".into());
@@ -405,21 +464,23 @@ impl Service {
         a.progress.store(0, Ordering::Release);
         a.total.store(b.items.len(), Ordering::Release);
         let action = match b.mode.as_str() {
+            "copy" => "copy",
             "restore" => "restore",
             "purge" => "purge",
+            "finalize" => "finalize",
             _ => "apply",
         };
         let finished = match action {
+            "copy" => "copied",
             "restore" => "restored",
             "purge" => "purged",
+            "finalize" => "finalized",
             _ => "held",
         };
         for (i, t) in b.items.iter().enumerate() {
-            if b.mode == "auto" {
-                let schedule = self.schedule()?;
-                if !schedule.cleanup
-                    || schedule.root != b.root
-                    || !ops::eligible(&t.source, &self.guards()?, true)
+            if let Some((id, auth)) = &b.authority {
+                if !self.timer_active(*id, auth)?
+                    || (b.mode == "auto" && !ops::eligible(&t.source, &self.guards()?, true))
                 {
                     out.errors
                         .push("Authorization or eligibility changed".into());
@@ -432,7 +493,7 @@ impl Service {
             }
             let id = {
                 let db = lock(&a.db)?;
-                if action == "apply" {
+                if matches!(action, "apply" | "copy") {
                     db.execute(
                         "INSERT INTO changes(at,mode,ticket,status) VALUES(?,?,?,'pending')",
                         params![now(), b.mode, serde_json::to_string(t).map_err(err)?],
@@ -443,14 +504,14 @@ impl Service {
                     if db
                         .execute(
                             "UPDATE changes SET status='pending',at=? WHERE id=? AND status='held'",
-                            params![now(), b.id],
+                            params![now(), b.ids[i]],
                         )
                         .map_err(err)?
                         != 1
                     {
                         return Err("Already processed".into());
                     }
-                    b.id
+                    b.ids[i]
                 }
             };
             let before = t.free();
@@ -470,7 +531,7 @@ impl Service {
                     out.errors.push(format!("{} · {e}", t.source.display()));
                     let state = match t.locate() {
                         "held" => "held",
-                        "original" if action == "apply" => "failed",
+                        "original" if matches!(action, "apply" | "copy") => "failed",
                         _ => "review",
                     };
                     (state, e.to_string())
@@ -478,8 +539,14 @@ impl Service {
             };
             lock(&a.db)?
                 .execute(
-                    "UPDATE changes SET status=?,detail=?,delta=? WHERE id=?",
-                    params![status, detail, delta, id],
+                    "UPDATE changes SET status=?,detail=?,delta=?,ticket=? WHERE id=?",
+                    params![
+                        status,
+                        detail,
+                        delta,
+                        serde_json::to_string(t).map_err(err)?,
+                        id
+                    ],
                 )
                 .map_err(err)?;
             a.progress.store(i + 1, Ordering::Release);
@@ -494,17 +561,37 @@ impl Service {
                 "failed"
             },
         )?;
+        if out.done > 0 {
+            let _ = self.disk_weather();
+        }
         Ok(out)
     }
     pub fn changes(&self, offset: u64) -> Result<Vec<Change>> {
-        let db = lock(&self.actions.db)?;
-        let mut stmt=db.prepare("SELECT id,at,mode,ticket,status,detail,delta FROM changes ORDER BY id DESC LIMIT 50 OFFSET ?").map_err(err)?;
-        let mut rows = stmt.query([offset]).map_err(err)?;
-        let mut output = vec![];
+        let mut output = Vec::with_capacity(50);
+        self.visit_changes(offset, 50, |c| {
+            output.push(c);
+            Ok(())
+        })?;
+        Ok(output)
+    }
+    pub(crate) fn visit_changes(
+        &self,
+        offset: u64,
+        limit: i64,
+        mut visit: impl FnMut(Change) -> Result<()>,
+    ) -> Result<()> {
+        // One SELECT holds a consistent read snapshot for the entire report.
+        let db = Connection::open_with_flags(
+            self.folder.join("changes.sqlite3"),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .map_err(err)?;
+        let mut stmt=db.prepare("SELECT id,at,mode,ticket,status,detail,delta FROM changes ORDER BY id DESC LIMIT ? OFFSET ?").map_err(err)?;
+        let mut rows = stmt.query(params![limit, offset]).map_err(err)?;
         while let Some(row) = rows.next().map_err(err)? {
             let ticket: Ticket =
                 serde_json::from_str(&row.get::<_, String>(3).map_err(err)?).map_err(err)?;
-            output.push(Change {
+            visit(Change {
                 id: row.get(0).map_err(err)?,
                 at: row.get(1).map_err(err)?,
                 mode: row.get(2).map_err(err)?,
@@ -512,17 +599,19 @@ impl Service {
                 detail: row.get(5).map_err(err)?,
                 delta: row.get(6).map_err(err)?,
                 bytes: ticket.size(),
+                finalize: ticket.can_finalize(),
                 purge: ticket.can_purge() && ticket.copy.is_none(),
                 source: ticket.source,
                 held: ticket.held,
                 copy: ticket.copy,
-            });
+            })?;
         }
-        Ok(output)
+        Ok(())
     }
     pub fn reconcile(&self) -> Result<usize> {
         let _guard = self.idle_guard()?;
-        let _log = lock_journal(&self.folder)?;
+        let log = lock_journal(&self.folder)?;
+        let protected = self.guards()?;
         let db = lock(&self.actions.db)?;
         let mut stmt = db
             .prepare("SELECT id,ticket FROM changes WHERE status IN ('pending','review')")
@@ -533,136 +622,34 @@ impl Service {
             let id: i64 = row.get(0).map_err(err)?;
             let t: Ticket =
                 serde_json::from_str(&row.get::<_, String>(1).map_err(err)?).map_err(err)?;
-            let status = match t.locate() {
+            let actual = t.reconcile(&log, &protected);
+            let status = match actual {
                 "held" => "held",
                 "original" => "original",
+                _ if t.can_rescue(&protected) => "held",
                 _ => "review",
             };
             db.execute(
-                "UPDATE changes SET status=? WHERE id=?",
-                params![status, id],
+                "UPDATE changes SET status=?,ticket=?,detail=? WHERE id=?",
+                params![
+                    status,
+                    serde_json::to_string(&t).map_err(err)?,
+                    if actual == "unknown" {
+                        t.recovery_detail()
+                    } else {
+                        String::new()
+                    },
+                    id
+                ],
             )
             .map_err(err)?;
             n += 1;
         }
         Ok(n)
     }
-    pub fn schedule(&self) -> Result<Schedule> {
-        let s: Option<String> = lock(&self.actions.db)?
-            .query_row("SELECT json FROM timer WHERE id=1", [], |r| r.get(0))
-            .optional()
-            .map_err(err)?;
-        s.map(|s| serde_json::from_str(&s).map_err(err))
-            .unwrap_or(Ok(Schedule::default()))
-    }
-    pub fn set_schedule(&self, mut s: Schedule) -> Result<()> {
-        if s.minutes == 0 {
-            s = Schedule::default()
-        } else {
-            self.authorized(&s.root)?;
-            if ![60, 360, 1440, 10080].contains(&s.minutes) {
-                return Err("Invalid interval".into());
-            }
-            if s.cleanup && self.temp.as_deref() != Some(Path::new(&s.root)) {
-                return Err("Automatic cleanup requires the current user Temp folder".into());
-            }
-            s.next = now() + s.minutes * 60;
-        }
-        lock(&self.actions.db)?
-            .execute(
-                "INSERT OR REPLACE INTO timer VALUES(1,?)",
-                [serde_json::to_string(&s).map_err(err)?],
-            )
-            .map_err(err)?;
-        Ok(())
-    }
-    pub fn tick_with_policy(self: &Arc<Self>, allow_auto: bool) -> Result<()> {
-        let s = self.schedule()?;
-        if s.minutes == 0 || now() < s.next {
-            return Ok(());
-        }
-        self.start(s.root.clone(), "scan".into())?;
-        // Compare and swap the due schedule. A concurrent opt-out always wins.
-        let mut next = s.clone();
-        next.next = now().saturating_add(s.minutes.saturating_mul(60));
-        if lock(&self.actions.db)?
-            .execute(
-                "UPDATE timer SET json=? WHERE id=1 AND json=?",
-                params![
-                    serde_json::to_string(&next).map_err(err)?,
-                    serde_json::to_string(&s).map_err(err)?
-                ],
-            )
-            .map_err(err)?
-            == 0
-        {
-            return Ok(());
-        }
-        if !s.cleanup || !allow_auto || self.temp.as_deref() != Some(Path::new(&s.root)) {
-            return Ok(());
-        }
-        while lock(&self.job)?.active() {
-            std::thread::sleep(Duration::from_millis(500));
-        }
-        let _guard = self.idle_guard()?;
-        let j = self.status()?;
-        let current = self.schedule()?;
-        if j.state != "done"
-            || j.task != "scan"
-            || j.root != s.root
-            || !current.cleanup
-            || current.root != s.root
-        {
-            return Ok(());
-        }
-        let guards = self.guards()?;
-        let root = Path::new(&s.root);
-        let mut items = vec![];
-        let mut bytes = 0u64;
-        self.actions.cancel.store(false, Ordering::Release);
-        for row in self
-            .query(&engine::Query {
-                root: s.root.clone(),
-                parent: Some(s.root.clone()),
-                kind: "file".into(),
-                extension: Some("tmp".into()),
-                limit: 500,
-                ..Default::default()
-            })?
-            .items
-        {
-            let p = Path::new(&row.path);
-            if !ops::eligible(p, &guards, true)
-                || bytes.saturating_add(row.bytes) > 256 * 1024 * 1024
-            {
-                continue;
-            }
-            if engine::verify_index(&self.index, root, p).is_err() {
-                continue;
-            }
-            if let Ok(t) =
-                Ticket::prepare(root, p, Route::Maintenance, &guards, &self.actions.cancel)
-            {
-                bytes += t.size();
-                items.push(t);
-                if items.len() >= 50 {
-                    break;
-                }
-            }
-        }
-        if !items.is_empty() && self.schedule()?.cleanup && bytes <= 256 * 1024 * 1024 {
-            self.run_batch(Batch {
-                mode: "auto".into(),
-                root: s.root,
-                created: Instant::now(),
-                id: 0,
-                token: 0,
-                items,
-            })?;
-        }
-        Ok(())
-    }
 }
+
+mod schedules;
 
 #[cfg(test)]
 mod tests {

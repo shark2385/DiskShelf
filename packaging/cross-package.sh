@@ -11,6 +11,6 @@ cp LICENSE "$stage/LICENSE.txt"
 cp "$1" "$stage/MicrosoftEdgeWebview2Setup.exe"
 cd "$stage"
 makensis -INPUTCHARSET UTF8 setup.nsi
-python3 setup_checksum.py DiskShelf-1.0.2-x64-Setup.exe
-wixl -a x64 -o DiskShelf-1.0.2-x64.msi preview.wxs
+python3 setup_checksum.py DiskShelf-1.0.3-x64-Setup.exe
+wixl -a x64 -o DiskShelf-1.0.3-x64.msi preview.wxs
 cp DiskShelf-*-x64* "$out/"

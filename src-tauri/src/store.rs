@@ -85,6 +85,7 @@ impl Store {
             .map_err(|_| "Invalid settings")?;
         data.remove("_mica");
         data.remove("_reviewed");
+        data.remove("_caps");
         let prefs: Preferences = serde_json::from_str(json).map_err(|_| "Invalid preferences")?;
         if !matches!(prefs.threads, None | Some(1..=8))
             || prefs

@@ -434,3 +434,100 @@ fn hidden_file_is_indexed_and_exclusive_file_is_skipped() {
     drop(handle);
     assert_eq!(t.scan().files, 2);
 }
+
+#[test]
+fn paginated_comparisons_pin_a_reference_and_expire_on_rescan() {
+    let t = Tree::new();
+    for i in 0..22 {
+        t.write(&format!("many/{i:03}.bin"), "same");
+    }
+    for group in 0..9 {
+        for n in 0..2 {
+            t.write(&format!("pair/{group}-{n}.bin"), format!("pair-{group}"));
+        }
+    }
+    t.scan();
+    let index = duplicate_index(&t.db, &t.root, &Control::default()).unwrap();
+    let first = index.page(0, "copies", None).unwrap();
+    assert_eq!((first.total, first.copies, first.items.len()), (10, 30, 6));
+    let next = index.page(6, "copies", None).unwrap();
+    assert_eq!(next.items.len(), 4);
+    let group = &first.items[0];
+    assert_eq!((group.count, group.items.len()), (22, 11));
+    let keep = &group.items[0].path;
+    let mut seen = std::collections::BTreeSet::new();
+    for offset in [0, 10, 20] {
+        let p = index.page(offset, "copies", Some(&group.hash)).unwrap();
+        assert_eq!(keep, &p.items[0].items[0].path);
+        for file in p.items[0].items.iter().skip(1) {
+            assert_eq!(index.pair(&file.path, keep).unwrap(), group.hash);
+            assert!(seen.insert(file.path.clone()));
+        }
+    }
+    assert_eq!(seen.len(), 21);
+    assert!(index.pair(keep, keep).is_err());
+    assert!(index.pair(&next.items[0].items[0].path, keep).is_err());
+    assert!(index.page(0, "unknown", None).is_err());
+    let mut counts = (0, 0);
+    index
+        .visit(|_, pinned, _| {
+            if pinned {
+                counts.0 += 1;
+            } else {
+                counts.1 += 1;
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(counts, (10, 30));
+    t.scan();
+    assert!(index.page(0, "copies", None).is_err());
+}
+
+#[test]
+fn snapshots_save_exact_top_directory_sizes_and_filter_empty_rows_once() {
+    let t = Tree::new();
+    for i in 0..36 {
+        t.write(&format!("dir{i}/file"), vec![b'a'; i + 1]);
+    }
+    for i in 0..12 {
+        fs::create_dir(t.root.join(format!("empty{i:02}"))).unwrap();
+    }
+    let first = t.scan();
+    assert_eq!(first.directory_count, Some(48));
+    assert_eq!(first.directories.len(), 32);
+    assert_eq!(first.directories[0].bytes, 36);
+    let mut q = t.query();
+    q.kind = "empty".into();
+    q.offset = 3;
+    q.limit = 2;
+    let mut inspected = 0;
+    let result = empty_query(&t.db, &q, |entry| {
+        inspected += 1;
+        entry.name != "empty00"
+    })
+    .unwrap();
+    assert_eq!((result.total, inspected, result.items.len()), (11, 12, 2));
+    t.write("dir35/two", "abc");
+    let next = t.scan();
+    assert_eq!(next.directories[0].bytes, 39);
+    assert_eq!(history(&t.db, &t.root).unwrap(), vec![next, first]);
+}
+
+#[test]
+#[ignore = "20,002 real files; run explicitly for release stress tests"]
+fn large_duplicate_group_crosses_the_old_limit() {
+    let t = Tree::new();
+    for i in 0..20_002 {
+        t.write(&format!("batch-{}/{i:05}.dat", i / 500), b"one");
+    }
+    t.scan();
+    let index = duplicate_index(&t.db, &t.root, &Control::default()).unwrap();
+    let first = index.page(0, "savings", None).unwrap();
+    assert_eq!((first.total, first.copies), (1, 20_001));
+    let last = index
+        .page(20_000, "savings", Some(&first.items[0].hash))
+        .unwrap();
+    assert_eq!(last.items[0].items.len(), 2);
+    assert_eq!(last.items[0].items[0], first.items[0].items[0]);
+}

@@ -1,6 +1,6 @@
 //! All candidate sets stay on disk until their full digest agrees. A cached hash
 //! is a sorting hint only: timestamps can be preserved across in-place changes.
-use crate::{db, path_str, platform, Control, Duplicate, Entry};
+use crate::{db, platform, Control, Duplicate, DuplicatePage, Entry};
 use anyhow::{ensure, Result};
 use rusqlite::{params, Row, TransactionBehavior};
 use sha2::{Digest, Sha256};
@@ -11,7 +11,19 @@ use std::{
 };
 
 const CHUNK: usize = 128 * 1024;
-const MAX_MATCHES: usize = 20_000;
+const PER_GROUP: u64 = 10;
+const GROUPS_PER_PAGE: u64 = 6;
+
+/// The connection owns the temporary result tables. Dropping the last completed
+/// run discards them as a unit, including on process termination.
+pub struct DuplicateIndex {
+    db: rusqlite::Connection,
+    scope: i64,
+    snapshot: i64,
+    total: u64,
+    copies: u64,
+    savings: u64,
+}
 
 struct Candidate {
     entry: Entry,
@@ -114,48 +126,7 @@ impl Candidate {
     }
 }
 
-fn group(
-    members: Vec<Candidate>,
-    hash: &str,
-    root: &Path,
-    control: &Control,
-    buffer: &mut [u8],
-) -> Result<Option<Duplicate>> {
-    let mut candidates = members.into_iter().filter(|c| {
-        if c.open(root).is_err() {
-            control.skip();
-            false
-        } else {
-            true
-        }
-    });
-    let Some(first) = candidates.next() else {
-        return Ok(None);
-    };
-    let mut items = vec![first.entry.clone()];
-    let mut savings = 0;
-    for next in candidates {
-        control.check()?;
-        if first.same_content(&next, root, control, buffer).is_ok() {
-            // Allocated bytes only. Do not substitute logical length on sparse
-            // or compressed files without allocation information.
-            savings += next.entry.allocated.unwrap_or(0);
-            items.push(next.entry);
-        } else {
-            control.skip();
-        }
-    }
-    if items.len() < 2 || first.open(root).is_err() {
-        return Ok(None);
-    }
-    Ok(Some(Duplicate {
-        hash: hash.into(),
-        items,
-        savings,
-    }))
-}
-
-pub fn detect(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate>> {
+pub fn detect(db: &Path, root: &Path, control: &Control) -> Result<DuplicateIndex> {
     control.check()?;
     let mut con = db::connect(db)?;
     let watcher = control.clone();
@@ -163,7 +134,7 @@ pub fn detect(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate
     let tx = con.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let scope: i64 = tx.query_row(
         "SELECT id FROM roots WHERE path=?",
-        [path_str(root)?],
+        [db::scope_key(root)?],
         |r| r.get(0),
     )?;
     tx.execute_batch(
@@ -197,10 +168,18 @@ pub fn detect(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate
         "UPDATE entries AS e SET sha256=(SELECT hash FROM digested WHERE entry=e.id)
         WHERE id IN (SELECT entry FROM digested)",
     )?;
-    let mut results = vec![];
+    // A single digest can cover hundreds of thousands of files. Only the
+    // reference candidate and the current candidate are kept in memory.
+    tx.execute_batch(
+        "CREATE TEMP TABLE matches(
+            entry INTEGER PRIMARY KEY, hash TEXT NOT NULL, ordinal INTEGER NOT NULL,
+            UNIQUE(hash,ordinal));
+         CREATE TEMP TABLE groups_found(
+            hash TEXT PRIMARY KEY, copies INTEGER NOT NULL, savings INTEGER NOT NULL);",
+    )?;
     {
         let mut select = tx.prepare(&format!(
-            "SELECT {},identity,stamp,sha256 FROM entries WHERE scope=? AND id IN (
+            "SELECT {},identity,stamp,sha256,id FROM entries WHERE scope=? AND id IN (
             SELECT entry FROM digested WHERE (bytes,hash) IN
             (SELECT bytes,hash FROM digested GROUP BY bytes,hash HAVING count(*)>1))
             ORDER BY sha256, path",
@@ -208,39 +187,164 @@ pub fn detect(db: &Path, root: &Path, control: &Control) -> Result<Vec<Duplicate
         ))?;
         let mut rows = select.query([scope])?;
         let mut previous = String::new();
-        let mut members = vec![];
-        let mut count = 0;
-        let mut path_bytes = 0;
+        let mut reference: Option<(Candidate, i64)> = None;
+        let mut ordinal = 0u64;
+        let mut insert = tx.prepare("INSERT INTO matches VALUES(?,?,?)")?;
         while let Some(r) = rows.next()? {
             control.check()?;
             let hash: String = r.get(12)?;
             if previous != hash {
-                if let Some(item) = group(
-                    std::mem::take(&mut members),
-                    &previous,
-                    root,
-                    control,
-                    &mut scratch,
-                )? {
-                    results.push(item);
-                }
                 previous = hash;
+                reference = None;
+                ordinal = 0;
             }
-            let candidate = Candidate::row(r)?;
-            count += 1;
-            path_bytes += candidate.entry.path.len();
-            ensure!(
-                count <= MAX_MATCHES && path_bytes <= 32 * 1024 * 1024,
-                "Duplicate set too large. Scan a smaller folder."
-            );
-            members.push(candidate);
-        }
-        if let Some(item) = group(members, &previous, root, control, &mut scratch)? {
-            results.push(item);
+            let next = Candidate::row(r)?;
+            let id: i64 = r.get(13)?;
+            if let Some((first, initial)) = &reference {
+                if first
+                    .same_content(&next, root, control, &mut scratch)
+                    .is_ok()
+                {
+                    if ordinal == 0 {
+                        insert.execute(params![initial, previous, 0])?;
+                    }
+                    ordinal += 1;
+                    insert.execute(params![id, previous, ordinal])?;
+                } else {
+                    control.check()?;
+                    control.skip();
+                }
+            } else if next.open(root).is_ok() {
+                reference = Some((next, id));
+            } else {
+                control.skip();
+            }
         }
     }
-    results.sort_by_key(|d| std::cmp::Reverse(d.savings));
+    tx.execute_batch(
+        "INSERT INTO groups_found
+            SELECT hash,count(*),sum(CASE WHEN ordinal>0 THEN coalesce(allocated,0) ELSE 0 END)
+            FROM matches JOIN entries ON entries.id=entry GROUP BY hash;
+         CREATE INDEX match_size ON groups_found(savings DESC,hash);
+         CREATE INDEX match_count ON groups_found(copies DESC,hash);
+         DROP TABLE sampled;
+         DROP TABLE digested;",
+    )?;
+    let (total, copies, savings) = tx.query_row(
+        "SELECT count(*), coalesce(sum(copies-1),0), coalesce(sum(savings),0) FROM groups_found",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let snapshot = tx.query_row(
+        "SELECT max(id) FROM snapshots WHERE scope=?",
+        [scope],
+        |r| r.get(0),
+    )?;
     control.check()?;
     tx.commit()?;
-    Ok(results)
+    con.progress_handler(0, None::<fn() -> bool>)?;
+    Ok(DuplicateIndex {
+        db: con,
+        scope,
+        snapshot,
+        total,
+        copies,
+        savings,
+    })
+}
+
+impl DuplicateIndex {
+    fn read(&self) -> Result<rusqlite::Transaction<'_>> {
+        let tx = self.db.unchecked_transaction()?;
+        let current: Option<i64> = tx.query_row(
+            "SELECT max(id) FROM snapshots WHERE scope=?",
+            [self.scope],
+            |r| r.get(0),
+        )?;
+        ensure!(
+            current == Some(self.snapshot),
+            "Scan changed. Check duplicates again."
+        );
+        Ok(tx)
+    }
+
+    /// The reference copy is pinned to every member page. Only extra copies
+    /// count against the page limit, so even the final singleton is actionable.
+    pub fn page(&self, offset: u64, sort: &str, hash: Option<&str>) -> Result<DuplicatePage> {
+        ensure!(matches!(sort, "copies" | "savings"), "Invalid sort");
+        let tx = self.read()?;
+        let member = hash.is_some();
+        let mut groups = tx.prepare(&format!(
+            "SELECT hash,copies,savings FROM groups_found WHERE (?1 IS NULL OR hash=?1)
+             ORDER BY {sort} DESC,hash LIMIT ?2 OFFSET ?3"
+        ))?;
+        let mut summaries = groups.query(params![
+            hash,
+            GROUPS_PER_PAGE,
+            if member { 0 } else { offset }
+        ])?;
+        let mut files = tx.prepare(&format!(
+            "SELECT {} FROM matches JOIN entries ON id=entry WHERE hash=? AND ordinal BETWEEN ? AND ?
+              ORDER BY ordinal",db::COLUMNS))?;
+        let mut items = vec![];
+        while let Some(row) = summaries.next()? {
+            let digest: String = row.get(0)?;
+            let count: u64 = row.get(1)?;
+            let start = if member { offset } else { 0 };
+            ensure!(start < count - 1, "Invalid duplicate page");
+            let mut entries = vec![files.query_row(params![digest, 0, 0], db::entry)?];
+            let extra =
+                files.query_map(params![digest, start + 1, start + PER_GROUP], db::entry)?;
+            for entry in extra {
+                entries.push(entry?);
+            }
+            items.push(Duplicate {
+                hash: digest,
+                items: entries,
+                count,
+                savings: row.get(2)?,
+            });
+        }
+        Ok(DuplicatePage {
+            items,
+            total: self.total,
+            copies: self.copies,
+            savings: self.savings,
+        })
+    }
+
+    /// Membership is checked against the completed comparison. The service
+    /// reopens both files and verifies this digest again before isolation.
+    pub fn pair(&self, source: &str, keep: &str) -> Result<String> {
+        let tx = self.read()?;
+        Ok(tx.query_row(
+            "SELECT a.hash FROM entries AS source JOIN matches AS a ON a.entry=source.id
+             JOIN entries AS keeper ON keeper.scope=source.scope
+             JOIN matches AS b ON b.entry=keeper.id AND a.hash=b.hash
+             WHERE source.scope=? AND source.path=? AND keeper.path=? AND a.entry<>b.entry",
+            params![self.scope, source, keep],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub fn visit(
+        &self,
+        mut visitor: impl FnMut(&str, bool, Entry) -> Result<(), String>,
+    ) -> Result<()> {
+        let tx = self.read()?;
+        let mut select = tx.prepare(&format!(
+            "SELECT {},hash,ordinal FROM matches JOIN entries ON id=entry ORDER BY hash,ordinal",
+            db::COLUMNS
+        ))?;
+        let mut rows = select.query([])?;
+        while let Some(r) = rows.next()? {
+            visitor(
+                &r.get::<_, String>(10)?,
+                r.get::<_, u64>(11)? == 0,
+                db::entry(r)?,
+            )
+            .map_err(anyhow::Error::msg)?;
+        }
+        Ok(())
+    }
 }

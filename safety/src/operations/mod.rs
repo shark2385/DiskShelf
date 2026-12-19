@@ -18,7 +18,9 @@ mod platform;
 #[path = "linux.rs"]
 mod platform;
 
+mod maintenance;
 mod managed;
+pub use maintenance::{cleanup_risk, cleanup_roots, eligible, in_system_temp};
 pub use managed::*;
 
 pub enum Intent<'a> {
@@ -247,6 +249,13 @@ fn stream_copy(f: &mut impl Read, output: &mut impl Write, cancel: &AtomicBool) 
     Ok(())
 }
 
+fn partial_path(dest: &Path, expected: &Fingerprint) -> io::Result<PathBuf> {
+    Ok(parent(dest)?.join(format!(
+        ".diskshelf-{:x}-{:x}.part",
+        expected.id.0, expected.id.1
+    )))
+}
+
 fn verified_copy(
     f: &mut File,
     dest: &Path,
@@ -261,23 +270,37 @@ fn verified_copy(
     validate_dest(dest, protected)?;
     let free = platform::free(dir)?;
     ensure_space(free, expected.size)?;
-    let temp = dir.join(format!(
-        ".diskshelf-{:x}-{:x}.part",
-        expected.id.0, expected.id.1
-    ));
+    let temp = partial_path(dest, expected)?;
     validate_dest(&temp, protected)?;
     record(log, "copy-start", source, &temp, Some(dest), expected)?;
     let mut output = platform::create(&temp)?;
-    f.rewind()?;
-    stream_copy(f, &mut output, cancel)?;
-    output.sync_all()?;
-    let result = fingerprint(&mut output, cancel)?;
-    if result.size != expected.size || result.sha256 != expected.sha256 {
-        return Err(deny("copy failed SHA-256 verification"));
+    let publish = (|| {
+        f.rewind()?;
+        stream_copy(f, &mut output, cancel)?;
+        output.sync_all()?;
+        let result = fingerprint(&mut output, cancel)?;
+        if result.size != expected.size || result.sha256 != expected.sha256 {
+            return Err(deny("copy failed SHA-256 verification"));
+        }
+        running(cancel)?;
+        validate_dest(dest, protected)?;
+        platform::rename(&output, &temp, dest)
+    })();
+    if let Err(error) = publish {
+        // Only discard the unpublished file created by this call, by its
+        // still-open handle. Never remove an object found later by name.
+        if platform::dispose(output, &temp).is_ok() {
+            let _ = record(
+                log,
+                "partial-discarded",
+                source,
+                &temp,
+                Some(dest),
+                expected,
+            );
+        }
+        return Err(error);
     }
-    running(cancel)?;
-    validate_dest(dest, protected)?;
-    platform::rename(&output, &temp, dest)?;
     output.sync_all()?;
     record(log, "copy-verified", source, &temp, Some(dest), expected)?;
     Ok(output)

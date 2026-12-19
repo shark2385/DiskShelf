@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "ds_safety"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "junction",
  "rustix",

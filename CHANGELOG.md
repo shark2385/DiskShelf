@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.3
+
+- Paginated duplicate groups, volume-aware grants and top-level directory history.
+- Ordered organization rules, conflict numbering, cross-page selection and batch recovery.
+- Verified copy with the original intact. Added durable migration destination binding and source-backup recovery.
+- Additional cache allowlists, per-capability Windows gates, multiple schedules and optional tray mode.
+- Five-day readiness and gap handling, depletion warnings, recent large-file filtering and eight redacted report types.
+- 修复重复项过多导致检测中断、换盘沿用旧索引、混合清理项阻塞、预测样本进度不准确等问题。新增安装后隔离目录扫描检查。
+
+
 ## v1.0.2 · Windows x64
 
 - Added Disk Weather for local and removable volumes, trend estimates, usage and growth alerts, motion controls, daily briefings, weather history and anonymized PNG export.

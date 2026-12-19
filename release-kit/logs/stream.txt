@@ -1,0 +1,2 @@
+BasicInfo: OK
+StreamInfo: Os { code: 1, kind: Uncategorized, message: "Invalid function." }

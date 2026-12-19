@@ -2,7 +2,7 @@ Processing script file: "setup.nsi" (UTF8)
 
 Processed 1 file, writing output (amd64-unicode):
 
-Output: "DiskShelf-1.0.2-x64-Setup.exe"
+Output: "DiskShelf-1.0.3-x64-Setup.exe"
 Install: 3 pages (192 bytes), 1 section (4120 bytes), 564 instructions (15792 bytes), 250 strings (7956 bytes), 2 language tables (572 bytes).
 Uninstall: 2 pages (192 bytes), 1 section (4120 bytes), 58 instructions (1624 bytes), 135 strings (3398 bytes), 2 language tables (500 bytes).
 Datablock optimizer saved 26498 bytes (~0.1%).
@@ -11,10 +11,10 @@ Using lzma (compress whole) compression.
 
 EXE header size:              115200 / 103424 bytes
 Install code:                          (27092 bytes)
-Install data:                          (15440948 bytes)
+Install data:                          (15998516 bytes)
 Uninstall code+data:                   (19135 bytes)
-Compressed data:             5588532 / 15487175 bytes
-CRC (0xF9FF659F):                  4 / 4 bytes
+Compressed data:             5736866 / 16044743 bytes
+CRC (0x4BDAFF68):                  4 / 4 bytes
 
-Total size:                  5703736 / 15590603 bytes (36.5%)
-DiskShelf-1.0.2-x64-Setup.exe PE checksum 0x571073
+Total size:                  5852070 / 16148171 bytes (36.2%)
+DiskShelf-1.0.3-x64-Setup.exe PE checksum 0x59ea73

@@ -25,6 +25,7 @@ fn dispatch(s: &Arc<Service>, root: &str, req: &Value) -> Result<Value> {
                             | "empty"
                             | "organize"
                             | "custom"
+                            | "rules"
                     )
                 ) =>
         {
@@ -42,12 +43,35 @@ fn dispatch(s: &Arc<Service>, root: &str, req: &Value) -> Result<Value> {
         "changes" => json!(s.changes(a["offset"].as_u64().unwrap_or_default())?),
         "reconcile" => json!(s.reconcile()?),
         "cleanup_locations" => json!(Vec::<String>::new()),
+        "schedules" => json!(s.schedules()?),
         "schedule" => json!(s.schedule()?),
         "set_schedule" if a["schedule"]["root"] == root => json!(s.set_schedule(
             serde_json::from_value(a["schedule"].clone()).map_err(|e| e.to_string())?
         )?),
         "get_settings" => json!(s.get_settings()?),
         "save_settings" => json!(s.save_settings(&field("json"))?),
+        "export_report" if field("root") == root => {
+            // No IPC path reaches the filesystem. Export into a fresh sandbox.
+            let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+            let format = field("format");
+            let file = tmp.path().join(match format.as_str() {
+                "csv" => "test.csv",
+                "json" => "test.json",
+                _ => return Err("Unsupported format".into()),
+            });
+            s.export_report_to(
+                root,
+                &format,
+                a["kind"].as_str().unwrap_or("scan"),
+                a["redact"].as_bool().unwrap_or(false),
+                &file,
+            )?;
+            let data = fs::read_to_string(file).map_err(|e| e.to_string())?;
+            if data.is_empty() || (a["redact"] == true && data.contains("Pacific.mp4")) {
+                return Err("Invalid report".into());
+            }
+            json!(true)
+        }
         "save_weather_card" => {
             let png: Vec<u8> =
                 serde_json::from_value(a["png"].clone()).map_err(|e| e.to_string())?;
@@ -70,7 +94,12 @@ fn dispatch(s: &Arc<Service>, root: &str, req: &Value) -> Result<Value> {
         "query" => {
             json!(s.query(&serde_json::from_value(a["q"].clone()).map_err(|e| e.to_string())?)?)
         }
-        "duplicates" => json!(s.duplicates(root)?),
+        "duplicates" => json!(s.duplicate_page(
+            root,
+            a["offset"].as_u64().unwrap_or_default(),
+            a["sort"].as_str().unwrap_or("savings"),
+            a["hash"].as_str()
+        )?),
         "plan" => json!(s.plan(serde_json::from_value(a.clone()).map_err(|e| e.to_string())?)?),
         _ => return Err("Native OS integration unavailable in this test".into()),
     })

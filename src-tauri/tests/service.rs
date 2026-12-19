@@ -281,10 +281,15 @@ impl Sandbox {
         let p = self.file(name);
         fs::write(&p, data).unwrap();
         #[cfg(windows)]
+        Self::own_fixture(&p);
+    }
+
+    #[cfg(windows)]
+    fn own_fixture(path: &Path) {
         if std::env::var_os("GITHUB_ACTIONS").is_some() {
             assert!(std::process::Command::new("takeown.exe")
                 .arg("/F")
-                .arg(&p)
+                .arg(path)
                 .status()
                 .unwrap()
                 .success());
@@ -460,7 +465,7 @@ fn scheduler_is_persistent_and_rejects_unsafe_auto_roots() {
         root: c.root.clone(),
         minutes: 60,
         cleanup: true,
-        next: 0,
+        ..Default::default()
     };
     assert!(c.service.set_schedule(s.clone()).is_err());
     s.cleanup = false;
@@ -558,4 +563,192 @@ fn migrate_between_real_filesystems_if_available() {
         "Compared bytes of restored source and retained copy across devices {}",
         shm.dev()
     );
+}
+
+#[test]
+fn non_overwriting_names_batch_restore_and_partial_conflict() {
+    let c = Sandbox::new();
+    c.write_owned("first.txt", b"one");
+    c.write_owned("second.txt", b"two");
+    c.write_owned("kept.txt", b"never replace");
+    c.task("scan");
+    let mut r = c.request("rename", &["first.txt", "second.txt"]);
+    r.pattern = "kept".into();
+    r.keep_both = true;
+    let out = c.commit(r);
+    assert_eq!(out.done, 2, "{:?}", out.errors);
+    for (file, data) in [
+        ("kept.txt", "never replace"),
+        ("kept (1).txt", "one"),
+        ("kept (2).txt", "two"),
+    ] {
+        assert_eq!(fs::read_to_string(c.file(file)).unwrap(), data)
+    }
+    let ids: Vec<_> = c.service.changes(0).unwrap().iter().map(|r| r.id).collect();
+    let mut undo = c.request("restore", &[]);
+    undo.ids = ids.clone();
+    let plan = c.service.prepare_changes(undo).unwrap();
+    assert_eq!(plan.items.len(), 2);
+    fs::write(c.file("first.txt"), b"new").unwrap();
+    let result = c
+        .service
+        .commit_changes(plan.token, "", |_, n, _| n == 2)
+        .unwrap();
+    assert_eq!((result.done, result.errors.len()), (1, 1));
+    assert_eq!(fs::read(c.file("first.txt")).unwrap(), b"new");
+    assert_eq!(fs::read(c.file("kept (1).txt")).unwrap(), b"one");
+    assert_eq!(fs::read(c.file("second.txt")).unwrap(), b"two");
+    assert!(c
+        .service
+        .commit_changes(plan.token, "", |_, _, _| true)
+        .is_err());
+}
+
+#[test]
+fn migration_finalization_requires_separate_grant_and_valid_target() {
+    let c = Sandbox::new();
+    c.write_owned("ok.txt", b"verified");
+    c.write_owned("conflict.txt", b"kept");
+    let dest = c.base.path().join("other");
+    fs::create_dir(&dest).unwrap();
+    c.task("scan");
+    let mut r = c.request("migrate", &["ok.txt", "conflict.txt"]);
+    r.target = Some(c.service.grant_folder(&dest).unwrap());
+    assert_eq!(c.commit(r).done, 2);
+    // The elevated Windows runner may give newly created copies the group
+    // owner. Use individually owned fixtures without changing the guard.
+    #[cfg(windows)]
+    for name in ["ok.txt", "conflict.txt"] {
+        Sandbox::own_fixture(&dest.join(name));
+    }
+    let db = rusqlite::Connection::open(c.base.path().join("data/changes.sqlite3")).unwrap();
+    db.execute("UPDATE changes SET status='pending'", [])
+        .unwrap();
+    let service = Service::new(c.base.path().join("data"), None).unwrap();
+    assert_eq!(service.reconcile().unwrap(), 2);
+    for change in service.changes(0).unwrap() {
+        assert!(change.finalize && !change.purge);
+        assert_eq!(change.status, "held");
+        let prepare = || {
+            service
+                .prepare_changes(c.request_for_id("finalize", change.id))
+                .unwrap()
+        };
+        assert!(service
+            .commit_changes(prepare().token, "DELETE", |_, _, _| true)
+            .is_err());
+        assert!(change.held.exists());
+        let token = prepare().token;
+        let tampered = change.source.ends_with("conflict.txt");
+        if tampered {
+            fs::write(dest.join("conflict.txt"), b"edit").unwrap();
+        }
+        let result = service
+            .commit_changes(token, "RELEASE", |_, _, _| true)
+            .unwrap();
+        if tampered {
+            assert_eq!(result.done, 0);
+            assert_eq!(fs::read(&change.held).unwrap(), b"kept");
+            service.reconcile().unwrap();
+            let restore = service
+                .prepare_changes(c.request_for_id("restore", change.id))
+                .unwrap();
+            assert_eq!(
+                service
+                    .commit_changes(restore.token, "", |_, _, _| true)
+                    .unwrap()
+                    .done,
+                1
+            );
+            assert_eq!(fs::read(&change.source).unwrap(), b"kept");
+            assert_eq!(fs::read(dest.join("conflict.txt")).unwrap(), b"edit");
+        } else {
+            assert_eq!(result.done, 1, "{:?}", result.errors);
+            assert!(!change.held.exists());
+            assert_eq!(fs::read(dest.join("ok.txt")).unwrap(), b"verified");
+            assert!(service
+                .prepare_changes(c.request_for_id("restore", change.id))
+                .is_err());
+        }
+    }
+}
+
+#[test]
+fn schedules_freeze_rule_consent_and_can_be_disabled_independently() {
+    let c = Sandbox::new();
+    c.write_owned("move.txt", b"kept");
+    let rules = serde_json::json!([{"name":"A","enabled":true,"source":"","extensions":"txt","min":0,"max":0,"days":0,"exclude":"","destination":"Inbox"}]);
+    c.service
+        .save_settings(&serde_json::json!({"rules":rules}).to_string())
+        .unwrap();
+    for pattern in [rules.to_string(), String::new()] {
+        c.service
+            .set_schedule(diskshelf::Schedule {
+                minutes: 60,
+                root: c.root.clone(),
+                pattern,
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    let tasks = c.service.schedules().unwrap();
+    assert_eq!(tasks.len(), 2);
+    let db = rusqlite::Connection::open(c.base.path().join("data/changes.sqlite3")).unwrap();
+    let due = || {
+        db.execute(
+            "UPDATE timer SET json=json_set(json,'$.next',0) WHERE id=?",
+            [tasks[0].id],
+        )
+        .unwrap()
+    };
+    due();
+    c.service.tick_scheduled(false, true).unwrap();
+    assert_eq!(fs::read(c.file("Inbox/move.txt")).unwrap(), b"kept");
+    c.write_owned("second.txt", b"stay");
+    c.service.save_settings("{}").unwrap();
+    due();
+    c.service.tick_scheduled(false, true).unwrap();
+    c.wait_for("done");
+    assert_eq!(fs::read(c.file("second.txt")).unwrap(), b"stay");
+    c.service
+        .set_schedule(diskshelf::Schedule {
+            id: tasks[0].id,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(c.service.schedule().unwrap().id, tasks[1].id);
+}
+
+#[test]
+fn verified_copy_never_moves_original_or_replaces_an_existing_file() {
+    let c = Sandbox::new();
+    c.write_owned("sample.txt", b"source");
+    let dest = c.base.path().join("copies");
+    fs::create_dir(&dest).unwrap();
+    fs::write(dest.join("sample.txt"), b"untouched").unwrap();
+    c.task("scan");
+    let mut r = c.request("copy", &["sample.txt"]);
+    r.target = Some(c.service.grant_folder(&dest).unwrap());
+    r.keep_both = true;
+    let result = c.commit(r);
+    assert_eq!(result.done, 1, "{:?}", result.errors);
+    assert_eq!(fs::read(c.file("sample.txt")).unwrap(), b"source");
+    assert_eq!(fs::read(dest.join("sample.txt")).unwrap(), b"untouched");
+    assert_eq!(fs::read(dest.join("sample (1).txt")).unwrap(), b"source");
+    let row = &c.service.changes(0).unwrap()[0];
+    assert!(!row.held.exists());
+    assert_eq!(row.status, "copied");
+    for mode in ["finalize", "restore", "purge"] {
+        assert!(c
+            .service
+            .prepare_changes(c.request_for_id(mode, row.id))
+            .is_err())
+    }
+    let report = c.base.path().join("result.json");
+    c.service
+        .export_report_to(&c.root, "json", "migration", true, &report)
+        .unwrap();
+    let data: Value = serde_json::from_slice(&fs::read(report).unwrap()).unwrap();
+    assert_eq!(data[0]["status"], "copied");
+    assert!(data[0]["source"].is_null() && data[0]["copy"].is_null());
 }

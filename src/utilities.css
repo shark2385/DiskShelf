@@ -736,3 +736,44 @@
       background-color 0.14s ease-out;
   }
 }
+
+dialog.ds-export {
+  width: min(490px, 91vw);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ds-export .work-heading button {
+  margin-left: auto;
+}
+.ds-export-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 16px;
+  margin-top: 20px;
+}
+.ds-export-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.ds-export-fields select {
+  width: 100%;
+  min-height: 36px;
+}
+.ds-export-privacy {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.ds-export-privacy svg {
+  color: var(--accent);
+}
+.ds-export .work-buttons {
+  margin-top: 22px;
+}
+.util-log-head {
+  flex-wrap: wrap;
+}

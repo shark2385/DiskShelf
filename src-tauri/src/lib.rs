@@ -2,6 +2,7 @@
 //! after native volume discovery or a trusted system directory picker.
 //! The UI proposes indexed selections. Rust seals each checked batch before approval.
 mod actions;
+mod rules;
 pub use actions::{Change, Outcome, Proposal, Request, Schedule};
 mod plans;
 mod report;
@@ -43,7 +44,7 @@ pub struct Service {
     export: Mutex<()>,
     actions: actions::Actions,
     // Only the most recent completed duplicate result is retained.
-    duplicates: Mutex<Option<(String, Vec<Duplicate>)>>,
+    duplicates: Mutex<Option<(String, engine::DuplicateIndex)>>,
 }
 
 #[derive(Serialize, Debug)]
@@ -106,7 +107,9 @@ impl Service {
     pub fn volumes(&self) -> Result<Vec<Volume>> {
         let volumes = engine::volumes()?;
         for volume in &volumes {
-            self.store.remember(&volume.root)?;
+            if let Ok(key) = engine::scope_key(Path::new(&volume.root)) {
+                self.store.remember(&key)?;
+            }
         }
         Ok(volumes)
     }
@@ -118,14 +121,18 @@ impl Service {
         if ds_safety::operations::has_vault(path) {
             return Err("Protected recovery folder".into());
         }
-        self.store.remember(root)?;
+        self.store.remember(&engine::scope_key(path)?)?;
         Ok(root.to_owned())
     }
     pub fn temp_folder(&self) -> Result<String> {
         self.grant_folder(self.temp.as_deref().ok_or("Temporary folder unavailable")?)
     }
     fn authorized(&self, root: &str) -> Result<()> {
-        if root.len() > 32768 || !self.store.authorized(root)? {
+        if root.len() > 32768
+            || !self
+                .store
+                .authorized(&engine::scope_key(Path::new(root))?)?
+        {
             return Err("Select this folder with the system picker first".into());
         }
         Ok(())
@@ -138,6 +145,7 @@ impl Service {
             .export
             .try_lock()
             .map_err(|_| "Operation in progress")?;
+        rules::validate_saved(json)?;
         self.store.save(json)
     }
     pub fn logs(&self) -> Result<Vec<Activity>> {
@@ -185,31 +193,9 @@ impl Service {
             .collect();
         protected.push(self.folder.clone());
         let root = Path::new(&q.root);
-        let mut result = Page::default();
-        let mut batch = Query {
-            offset: 0,
-            limit: 1000,
-            ..q.clone()
-        };
-        loop {
-            let page = engine::query(&self.index, &batch)?;
-            let count = page.items.len() as u64;
-            for item in page.items {
-                if ds_safety::visible_empty_directory(root, Path::new(&item.path), &protected) {
-                    if result.total >= q.offset
-                        && result.items.len() < q.limit.clamp(1, 5000) as usize
-                    {
-                        result.items.push(item);
-                    }
-                    result.total += 1;
-                }
-            }
-            batch.offset += count;
-            if batch.offset >= page.total || count == 0 {
-                break;
-            }
-        }
-        Ok(result)
+        engine::empty_query(&self.index, q, |item| {
+            ds_safety::visible_empty_directory(root, Path::new(&item.path), &protected)
+        })
     }
 
     pub fn for_explorer(&self, root: &str, path: &str) -> Result<PathBuf> {
@@ -223,12 +209,38 @@ impl Service {
     }
 
     pub fn duplicates(&self, root: &str) -> Result<Vec<Duplicate>> {
+        Ok(self.duplicate_page(root, 0, "savings", None)?.items)
+    }
+
+    pub fn duplicate_page(
+        &self,
+        root: &str,
+        offset: u64,
+        sort: &str,
+        hash: Option<&str>,
+    ) -> Result<engine::DuplicatePage> {
         self.authorized(root)?;
-        Ok(lock(&self.duplicates)?
+        let key = engine::scope_key(Path::new(root))?;
+        let index = lock(&self.duplicates)?;
+        let Some((_, groups)) = index.as_ref().filter(|(scope, _)| *scope == key) else {
+            return Ok(engine::DuplicatePage::default());
+        };
+        groups.page(offset, sort, hash).map_err(|e| e.to_string())
+    }
+
+    pub fn visit_duplicates(
+        &self,
+        root: &str,
+        visitor: impl FnMut(&str, bool, engine::Entry) -> Result<()>,
+    ) -> Result<()> {
+        self.authorized(root)?;
+        let key = engine::scope_key(Path::new(root))?;
+        let index = lock(&self.duplicates)?;
+        let (_, groups) = index
             .as_ref()
-            .filter(|v| v.0 == root)
-            .map(|v| v.1.clone())
-            .unwrap_or_default())
+            .filter(|(scope, _)| *scope == key)
+            .ok_or("Check duplicates first")?;
+        groups.visit(visitor).map_err(|e| e.to_string())
     }
 
     pub fn status(&self) -> Result<Status> {
@@ -358,8 +370,12 @@ impl Service {
             }
         } else {
             *lock(&self.duplicates)? = None;
-            let groups = engine::duplicates(&self.index, path, control)?;
-            *lock(&self.duplicates)? = Some((root.to_owned(), groups));
+            let key = engine::scope_key(path)?;
+            let groups = engine::duplicate_index(&self.index, path, control)?;
+            if engine::scope_key(path)? != key {
+                return Err("Drive changed during verification".into());
+            }
+            *lock(&self.duplicates)? = Some((key, groups));
         }
         Ok(())
     }
@@ -409,4 +425,67 @@ fn check_local(path: &Path, dir: bool) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Installed-build diagnostic. Never accepts a path or an operation from IPC.
+pub fn verify_embedded_scan() -> Result<()> {
+    let sandbox = tempfile::tempdir().map_err(|e| e.to_string())?;
+    // Windows TEMP may use a DOS short name. The scanner intentionally
+    // checks the full opened-file path against the requested path; use the
+    // private fixture's long spelling without relaxing that handle check.
+    #[cfg(windows)]
+    let canonical = sandbox.path().canonicalize().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let sandbox_path = {
+        let name = canonical
+            .to_str()
+            .ok_or("Unsupported diagnostic folder name")?;
+        let local = Path::new(name.strip_prefix(r"\\?\").unwrap_or(name));
+        check_local(local, true)?;
+        local
+    };
+    #[cfg(not(windows))]
+    let sandbox_path = sandbox.path();
+    let dir = sandbox_path.join("磁盘检查");
+    std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    let sample = dir.join("只读检查.txt");
+    let bytes = b"DiskShelf read-only installation check";
+    std::fs::write(&sample, bytes).map_err(|e| e.to_string())?;
+    let service = Arc::new(Service::new(sandbox_path.join("local"), None)?);
+    let root = service.grant_folder(&dir)?;
+    service.start(root.clone(), "scan".into())?;
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(40);
+    loop {
+        let state = service.status()?;
+        if state.state == "done" {
+            break;
+        }
+        if state.state != "running" || std::time::Instant::now() >= limit {
+            let _ = service.control("cancel");
+            return Err("Installed scan failed".into());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
+    let history = service.history(&root)?;
+    let snapshot = &history
+        .first()
+        .ok_or("Installed scan did not produce a snapshot")?
+        .snapshot;
+    if snapshot.files != 1 || snapshot.bytes != bytes.len() as u64 || snapshot.skipped != 0 {
+        return Err(format!(
+            "Installed scan expected one {}-byte file; found {} files, {} bytes, {} skipped",
+            bytes.len(),
+            snapshot.files,
+            snapshot.bytes,
+            snapshot.skipped
+        ));
+    }
+    if std::fs::read(&sample).map_err(|e| e.to_string())? != bytes {
+        return Err("Installed scan did not preserve the test file".into());
+    }
+    Ok(())
+}
+#[test]
+fn embedded_scan_uses_an_isolated_folder() {
+    verify_embedded_scan().unwrap();
 }

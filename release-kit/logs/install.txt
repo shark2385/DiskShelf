@@ -1,17 +1,17 @@
-DiskShelf-1.0.2-x64.msi:       Composite Document File V2 Document, Little Endian, Os: Windows, Version 5.0, MSI Installer, Code page: 1252, Title: Installation Database, Subject: DiskShelf 1.0.2, Author: DiskShelf contributors, Keywords: Installer, Comments: This installer database contains the logic and data required to install DiskShelf., Template: x64;1033, Revision Number: {8022E6FA-F886-4DB0-97BA-05141182D267}, Create Time/Date: Fri Dec 18 10:03:29 2026, Last Saved Time/Date: Fri Dec 18 10:03:29 2026, Number of Pages: 500, Number of Words: 10, Name of Creating Application: msitools 0.106, Security: 2
-DiskShelf-1.0.2-x64-Setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
+DiskShelf-1.0.3-x64.msi:       Composite Document File V2 Document, Little Endian, Os: Windows, Version 5.0, MSI Installer, Code page: 1252, Title: Installation Database, Subject: DiskShelf 1.0.3, Author: DiskShelf contributors, Keywords: Installer, Comments: This installer database contains the logic and data required to install DiskShelf., Template: x64;1033, Revision Number: {16D7ED97-8757-4166-ABB8-4D1E46D3BF99}, Create Time/Date: Sat Dec 19 02:16:03 2026, Last Saved Time/Date: Sat Dec 19 02:16:03 2026, Number of Pages: 500, Number of Words: 10, Name of Creating Application: msitools 0.106, Security: 2
+DiskShelf-1.0.3-x64-Setup.exe: PE32+ executable for MS Windows 5.01 (GUI), x86-64 (stripped to external PDB), 9 sections
 
 7-Zip 25.01 (x64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
  64-bit locale=C.UTF-8 Threads:3 OPEN_MAX:16384, ASM
 
 Scanning the drive for archives:
-1 file, 5703736 bytes (5571 KiB)
+1 file, 5852070 bytes (5715 KiB)
 
-Testing archive: DiskShelf-1.0.2-x64-Setup.exe
+Testing archive: DiskShelf-1.0.3-x64-Setup.exe
 --
-Path = DiskShelf-1.0.2-x64-Setup.exe
+Path = DiskShelf-1.0.3-x64-Setup.exe
 Type = Nsis
-Physical Size = 5703736
+Physical Size = 5852070
 Method = LZMA:23
 Solid = +
 64-bit = +
@@ -22,15 +22,15 @@ SubType = NSIS-3 Unicode 64-bit BadCmd=13
 Everything is Ok
 
 Files: 8
-Size:       14951173
-Compressed: 5703736
-eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  nsis-content/DiskShelf.exe
+Size:       15508741
+Compressed: 5852070
+c6f7a6cea6bea2d13c271678179f74056f17caac26ae72aca69e85038f4d2ee9  nsis-content/DiskShelf.exe
 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  nsis-content/WebView2Loader.dll
 Programs/DiskShelf/DiskShelf.exe
 Programs/DiskShelf/WebView2Loader.dll
 Programs/DiskShelf/LICENSE.txt
 Programs/DiskShelf/THIRD_PARTY_LICENSES.txt
-eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  msi-content/Programs/DiskShelf/DiskShelf.exe
+c6f7a6cea6bea2d13c271678179f74056f17caac26ae72aca69e85038f4d2ee9  msi-content/Programs/DiskShelf/DiskShelf.exe
 86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  msi-content/Programs/DiskShelf/WebView2Loader.dll
 Property	Value
 s72	l0
@@ -40,12 +40,14 @@ ARPPRODUCTICON	DiskShelf.ico
 MSIFASTINSTALL	1
 Manufacturer	DiskShelf contributors
 ProductLanguage	1033
-ProductCode	{D0253A97-D904-4CDF-8E94-45ADB36B0BB8}
+ProductCode	{77E0896F-C3E3-4DDD-AD04-2DAAB707EEE1}
 ProductName	DiskShelf
-ProductVersion	1.0.2
+ProductVersion	1.0.3
+SecureCustomProperties	WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED
 Condition	Description
 s255	l255
 LaunchCondition	Condition
+NOT WIX_DOWNGRADE_DETECTED	A newer version of DiskShelf is already installed.
 Installed OR NOT NsisVersion	Uninstall DiskShelf Setup before using the MSI.
 Installed OR (STAGEOFFLINE = "1" AND UILevel = 2) OR (WebMachine AND WebMachine <> "0.0.0.0") OR (WebUser AND WebUser <> "0.0.0.0")	Install Microsoft Edge WebView2 Runtime first or use DiskShelf Setup.exe.
 Signature_	Root	Key	Name	Type
@@ -71,9 +73,12 @@ CostInitialize		800
 FileCost		900
 CostFinalize		1000
 AppSearch		50
+FindRelatedProducts		25
 LaunchConditions		100
 ValidateProductID		700
+MigrateFeatureStates		1200
 InstallValidate		1400
+RemoveExistingProducts		1401
 InstallInitialize		1500
 ProcessComponents		1600
 UnpublishFeatures		1800
@@ -90,25 +95,26 @@ PublishProduct		6400
 InstallFinalize		6600
 Wine 10 x64 without WebView2. MSI prerequisite check
 msi returned 67
-Action ended 10:05:48: LaunchConditions. Return value 0.
+Action ended 2:16:40: LaunchConditions. Return value 0.
 NSIS staged install in offline mode. Missing runtime must return 2.
 nsis returned 2
-eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
-86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
+c6f7a6cea6bea2d13c271678179f74056f17caac26ae72aca69e85038f4d2ee9  [build]/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
+86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  [build]/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
 
 HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskShelf
-    DisplayVersion    REG_SZ    1.0.2
+    DisplayVersion    REG_SZ    1.0.3
 
 Smoke-test with runtime missing, expecting launch failure
 launch returned 2
 NSIS uninstall
 Verified installed files, shortcut and removal in Wine.
 MSI offline staging only. No WebView2 installed.
-eee508377c95375cc56dbde948a68a2b7f2be57fb6c0b022eba65e9defd71051  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
-86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  /workspace/scratch/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
+c6f7a6cea6bea2d13c271678179f74056f17caac26ae72aca69e85038f4d2ee9  [build]/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/DiskShelf.exe
+86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5  [build]/winedrive/drive_c/users/agent/AppData/Local/Programs/DiskShelf/WebView2Loader.dll
 
 HKEY_CURRENT_USER\Software\DiskShelf\Installer
-    MsiVersion    REG_SZ    1.0.2
+    MsiVersion    REG_SZ    1.0.3
 
 MSI uninstall
 Verified staged MSI files, shortcut and removal in Wine.
+X connection to :76 broken (explicit kill or server shutdown).

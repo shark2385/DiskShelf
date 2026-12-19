@@ -11,14 +11,98 @@ pub fn connect(path: &Path) -> Result<Connection> {
     db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA cache_size=-16384; PRAGMA temp_store=FILE;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    ensure!(version <= 1, "Unsupported scan database revision");
-    if version == 0 {
+    ensure!(version <= 2, "Unsupported scan database revision");
+    if version < 2 {
         db.pragma_update(None, "journal_mode", "WAL")?;
         let migration = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         migration.execute_batch(include_str!("schema.sql"))?;
         migration.commit()?;
     }
     Ok(db)
+}
+
+/// Scope keys never leave Rust. A different device mounted at the same letter
+/// must not inherit a prior scan, authorization or comparison result.
+pub fn scope_key(root: &Path) -> Result<String> {
+    #[cfg(not(windows))]
+    {
+        Ok(path_str(root)?.to_owned())
+    }
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        use windows_sys::Win32::Storage::FileSystem::{
+            GetDriveTypeW, GetVolumeInformationW, GetVolumeNameForVolumeMountPointW,
+        };
+        let Some(Component::Prefix(prefix)) = root.components().next() else {
+            anyhow::bail!("Missing drive")
+        };
+        let letter = match prefix.kind() {
+            Prefix::Disk(l) | Prefix::VerbatimDisk(l) => l,
+            _ => anyhow::bail!("Not a local drive"),
+        };
+        let drive = [u16::from(letter), 58, 92, 0];
+        let mut serial = 0;
+        let mut guid = [0u16; 64];
+        // SAFETY: input is an absolute drive root with NUL terminator. All
+        // outputs have the supplied lengths or are optional and passed null.
+        unsafe {
+            ensure!(
+                matches!(GetDriveTypeW(drive.as_ptr()), 2 | 3 | 5 | 6),
+                "Unavailable local drive"
+            );
+            let null = std::ptr::null_mut;
+            if GetVolumeInformationW(
+                drive.as_ptr(),
+                null(),
+                0,
+                &mut serial,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                null(),
+                0,
+            ) == 0
+            {
+                serial = 0;
+            }
+            if GetVolumeNameForVolumeMountPointW(drive.as_ptr(), guid.as_mut_ptr(), 64) == 0 {
+                guid.fill(0);
+            }
+        }
+        ensure!(
+            serial != 0 || guid[0] != 0,
+            "Cannot establish local volume identity"
+        );
+        let n = guid.iter().position(|c| *c == 0).unwrap_or(guid.len());
+        Ok(format!(
+            "{}:{serial:08x}|{}",
+            String::from_utf16_lossy(&guid[..n]),
+            path_str(root)?
+        ))
+    }
+}
+
+pub fn read_directories(con: &Connection, snapshot: i64) -> Result<(Option<u64>, Vec<Bucket>)> {
+    let total = con
+        .query_row(
+            "SELECT total FROM directory_summary WHERE snapshot=?",
+            [snapshot],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let mut rows = con.prepare_cached(
+        "SELECT name,bytes,files FROM directory_sizes WHERE snapshot=? ORDER BY bytes DESC,name",
+    )?;
+    let items = rows
+        .query_map([snapshot], |r| {
+            Ok(Bucket {
+                kind: r.get(0)?,
+                bytes: r.get(1)?,
+                files: r.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((total, items))
 }
 
 pub const COLUMNS: &str = "path,name,kind,dir,bytes,allocated,modified,created,files,dirs";
@@ -45,7 +129,7 @@ pub fn lookup(db: &Path, root: &Path, path: &Path) -> Result<Option<Entry>> {
     #[cfg(windows)]
     let path = Path::new(&normalized);
     Ok(con.query_row(&format!("SELECT {COLUMNS} FROM entries WHERE scope=(SELECT id FROM roots WHERE path=?) AND path=?"),
-        [path_str(root)?,path_str(path)?],entry).optional()?)
+        [scope_key(root)?,path_str(path)?.to_owned()],entry).optional()?)
 }
 
 pub fn read_types(db: &Connection, snapshot: i64) -> Result<Vec<Bucket>> {
@@ -66,12 +150,20 @@ pub fn read_types(db: &Connection, snapshot: i64) -> Result<Vec<Bucket>> {
 
 pub fn history(db: &Path, root: &Path) -> Result<Vec<Snapshot>> {
     let con = connect(db)?;
+    let key = scope_key(root)?;
     let root = path_str(root)?;
     let mut stmt=con.prepare("SELECT id,at,bytes,allocated,files,dirs,skipped FROM snapshots WHERE scope=(SELECT id FROM roots WHERE path=?) ORDER BY id DESC")?;
-    let mut rows = stmt.query([root])?;
+    let mut rows = stmt.query([key])?;
     let mut out = vec![];
     while let Some(r) = rows.next()? {
+        let (directory_count, directories) = if out.len() < 240 {
+            read_directories(&con, r.get(0)?)?
+        } else {
+            (None, vec![])
+        };
         out.push(Snapshot {
+            directory_count,
+            directories,
             root: root.into(),
             at: r.get(1)?,
             bytes: r.get(2)?,
@@ -85,7 +177,11 @@ pub fn history(db: &Path, root: &Path) -> Result<Vec<Snapshot>> {
     Ok(out)
 }
 
-pub fn query(db: &Path, q: &Query) -> Result<Page> {
+pub fn query(
+    db: &Path,
+    q: &Query,
+    mut visible: Option<&mut dyn FnMut(&Entry) -> bool>,
+) -> Result<Page> {
     let mut con = connect(db)?;
     con.create_scalar_function(
         "fold",
@@ -96,7 +192,7 @@ pub fn query(db: &Path, q: &Query) -> Result<Page> {
     // Count and rows must come from the same scan even as another one commits.
     let tx = con.transaction()?;
     let mut filter = "scope = (SELECT id FROM roots WHERE path = ?)".to_owned();
-    let mut params = vec![Value::Text(q.root.clone())];
+    let mut params = vec![Value::Text(scope_key(Path::new(&q.root))?)];
     if let Some(parent) = &q.parent {
         filter.push_str(" AND parent=?");
         params.push(parent.clone().into());
@@ -145,6 +241,25 @@ pub fn query(db: &Path, q: &Query) -> Result<Page> {
         _ => "bytes",
     };
     let direction = if q.desc { "DESC" } else { "ASC" };
+    if let Some(accept) = visible.as_mut() {
+        ensure!(q.kind == "empty", "Invalid empty query");
+        let mut stmt = tx.prepare(&format!(
+            "SELECT {COLUMNS} FROM entries WHERE {filter} ORDER BY {order} {direction}, path ASC"
+        ))?;
+        let mut rows = stmt.query(params_from_iter(params.iter()))?;
+        let mut result = Page::default();
+        while let Some(row) = rows.next()? {
+            let item = entry(row)?;
+            if accept(&item) {
+                if result.total >= q.offset && result.items.len() < q.limit.clamp(1, 5000) as usize
+                {
+                    result.items.push(item);
+                }
+                result.total += 1;
+            }
+        }
+        return Ok(result);
+    }
     // Sibling directories represent disjoint subtrees. Recursive results overlap,
     // so their map uses file bytes only.
     let file_bytes = "coalesce(sum(CASE WHEN NOT dir THEN bytes ELSE 0 END),0)";

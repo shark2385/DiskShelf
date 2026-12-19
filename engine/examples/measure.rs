@@ -22,6 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| "1000".into())
         .parse()?;
     assert!((1..=1_000_000).contains(&count));
+    // Large metadata stress runs can use empty files with one data file per directory.
+    let sparse = env::args().nth(2).as_deref() == Some("--metadata");
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("test");
     fs::create_dir(&root)?;
@@ -30,7 +32,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if i % 100 == 0 {
             fs::create_dir(&dir)?;
         }
-        fs::write(dir.join(format!("file-{i:06}.txt")), format!("{i:064}"))?;
+        let file = dir.join(format!("file-{i:06}.txt"));
+        if sparse && i % 100 != 0 {
+            fs::File::create(file)?;
+        } else {
+            fs::write(file, format!("{i:064}"))?;
+        }
     }
     #[cfg(target_os = "linux")]
     let before = load();
@@ -44,7 +51,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let elapsed = start.elapsed().as_secs_f64();
     assert_eq!(snapshot.files, count as u64);
-    assert_eq!(snapshot.bytes, 64 * count as u64);
+    assert_eq!(
+        snapshot.bytes,
+        64 * if sparse { count.div_ceil(100) } else { count } as u64
+    );
     assert_eq!(snapshot.skipped, 0);
     println!(
         "files={} dirs={} bytes={} threads=2 time={:.4}s",

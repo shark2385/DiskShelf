@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test'
+import { connect } from './bridge'
+
+test('private export, failed duplicate check and task history use the Rust report writer', async ({
+  page,
+}) => {
+  await connect(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Choose folder' }).click()
+  await expect(page.locator('.tile').first()).toBeVisible()
+  await page.getByRole('button', { name: 'File explorer', exact: true }).click()
+  const open = page.getByRole('button', { name: 'Export report' })
+  const dialog = page.getByRole('dialog', { name: 'Export report' })
+  const save = dialog.getByRole('button', { name: 'Save as…' })
+  await open.click()
+  await expect(dialog.getByRole('checkbox')).toBeChecked()
+  await dialog.getByLabel('Report type').selectOption('duplicates')
+  await save.click()
+  await expect(dialog.getByRole('alert')).toContainText('Run a duplicate check')
+  await dialog.getByLabel('Report type').selectOption('scan')
+  await dialog.getByLabel('Format').selectOption('json')
+  await save.click()
+  await expect(dialog).not.toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Report saved')
+  await page.keyboard.press('Control+Shift+p')
+  await page.locator('[data-nav="tasks"]').click()
+  await open.click()
+  await expect(dialog.getByRole('checkbox')).toBeDisabled()
+  await dialog.getByLabel('Report type').selectOption('weather')
+  await save.click()
+  await expect(dialog).not.toBeVisible()
+  await page.getByLabel('Filter by task').selectOption('export')
+  await page.getByLabel('Filter activity').selectOption('done')
+  await expect(page.locator('.util-log tbody tr')).toHaveCount(2)
+  await expect(page.locator('.util-log')).not.toContainText('磁盘分析')
+})

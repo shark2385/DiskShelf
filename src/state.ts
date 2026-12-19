@@ -35,6 +35,7 @@ interface Navigation {
   trail: string[]
   search: string
   kind: string
+  recentAfter: number | null
   selection: string[]
   root: string
   message: string
@@ -45,19 +46,20 @@ export const useNav = create<Navigation>(() => ({
   trail: [],
   search: '',
   kind: '',
+  recentAfter: null,
   selection: [],
   root: '',
   message: '',
   until: 0,
 }))
 export const navigate = (view: View, patch: Partial<Navigation> = {}) =>
-  useNav.setState({ view, search: '', kind: '', trail: [], ...patch })
+  useNav.setState({ view, search: '', kind: '', trail: [], recentAfter: null, ...patch })
 export const notify = (message: string) => useNav.setState({ message, until: Date.now() + 4100 })
 const select = (selection: string[]) =>
   useNav.setState({ selection: [...new Set(selection)].slice(0, 2000) })
 export function changeRoot(root: string) {
   if (useNav.getState().root !== root)
-    useNav.setState({ root, trail: [], selection: [], search: '', kind: '' })
+    useNav.setState({ root, trail: [], selection: [], search: '', kind: '', recentAfter: null })
 }
 void i18next.init({
   lng: defaults.lang,
@@ -87,6 +89,7 @@ export function useDesktop(): UI {
   const persisted = useRef(defaults)
   const writes = useRef(Promise.resolve())
   const reading = useRef(0)
+  const weatherRefresh = useRef<() => Promise<void>>(async () => {})
   const alerts = useRef(new Map<string, string>())
   const loading = useRef(false)
   const generation = useRef(0)
@@ -95,44 +98,54 @@ export function useDesktop(): UI {
     notify(
       settings.privacy ? t('Request failed. Check access.', '请求失败，请检查权限。') : String(error),
     )
-  async function remeasure() {
+  async function remeasure(manual = false) {
     const seq = ++reading.current
     try {
-      const v = await api.volumes()
+      const next = await api.volumes()
       if (seq !== reading.current) return
-      setVolumes(v)
-      if (!root || (volumes.some((d) => d.root === root) && !v.some((d) => d.root === root)))
-        changeRoot(v.find((d) => d.root.toLowerCase().startsWith('c:'))?.root || v[0]?.root || '')
+      setVolumes(next)
+      const activeRoot = useNav.getState().root
+      const contains = (d: Volume) => activeRoot.toLowerCase().startsWith(d.root.toLowerCase())
+      if (!activeRoot || (volumes.some(contains) && !next.some(contains)))
+        changeRoot(next.find((d) => d.root.toLowerCase().startsWith('c:'))?.root || next[0]?.root || '')
+      if (manual) notify(t('Drive list updated', '磁盘列表已刷新'))
     } catch (e) {
-      fail(e)
+      if (seq === reading.current) fail(e)
     }
   }
+  // A fresh closure for each action, but one stable clock for the whole app.
   useEffect(() => {
-    const timer = setInterval(() => void remeasure(), 60000)
+    weatherRefresh.current = remeasure
+  })
+  useEffect(() => {
+    const tick = () => void weatherRefresh.current()
+    const timer = setInterval(tick, 60000)
     const active = () => {
-      if (document.visibilityState === 'visible') void remeasure()
+      if (document.visibilityState === 'visible') tick()
     }
     document.addEventListener('visibilitychange', active)
+    window.addEventListener('pageshow', active)
     return () => {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', active)
+      window.removeEventListener('pageshow', active)
     }
-  }, [volumes, root, settings])
+  }, [])
   useEffect(() => {
     const triggered = volumes.filter((d) => d.alert)
-    const fresh = triggered.filter(
-      (d) => alerts.current.get(d.root) !== (d.anomaly ? 'growth' : 'space'),
-    )
-    alerts.current = new Map(triggered.map((d) => [d.root, d.anomaly ? 'growth' : 'space']))
-    if (fresh.length)
-      notify(
-        t('Disk Weather · ', '磁盘天气 · ') +
-          (fresh.some((d) => d.anomaly)
-            ? t('Unusual storage growth', '空间占用异常增长')
-            : t('Usage threshold reached', '使用率已达预警阈值')) +
-          '  ' +
-          fresh.map((x) => x.root).join('  '),
-      )
+    const reason = (d: Volume) => (d.anomaly ? 'growth' : d.depletion_alert ? 'depletion' : 'usage')
+    const fresh = triggered.filter((d) => alerts.current.get(d.root) !== reason(d))
+    alerts.current = new Map(triggered.map((d) => [d.root, reason(d)]))
+    if (!fresh.length) return
+    const warnings = [
+      ['growth', t('Unusual storage growth', '空间占用异常增长')],
+      ['depletion', t('Projected to fill soon', '预计即将耗尽')],
+      ['usage', t('Usage threshold reached', '使用率已达预警阈值')],
+    ].flatMap(([type, label]) => {
+      const roots = fresh.filter((d) => reason(d) === type).map((d) => d.root)
+      return roots.length ? [label + '  ' + roots.join('  ')] : []
+    })
+    notify(t('Disk Weather · ', '磁盘天气 · ') + warnings.join(' · '))
   }, [volumes])
   async function save(patch: Partial<Settings>) {
     // Compose against the most recent successful IPC write, even when
@@ -143,7 +156,7 @@ export function useDesktop(): UI {
         await api.save_settings(JSON.stringify(next))
         persisted.current = next
         setSettings(next)
-        if (patch.warnUsed || patch.warnGiB) void remeasure()
+        if (patch.warnUsed || patch.warnGiB || patch.warnDays) void weatherRefresh.current()
         if (patch.privacy) notify('')
       })
       .catch(fail)
@@ -312,19 +325,7 @@ export function useDesktop(): UI {
     control,
     start,
     remeasure,
-    refreshDrives: async () => {
-      try {
-        const seq = ++reading.current
-        const next = await api.volumes()
-        if (seq !== reading.current) return
-        setVolumes(next)
-        if (!root || (volumes.some((d) => d.root === root) && !next.some((d) => d.root === root)))
-          changeRoot(next[0]?.root || '')
-        notify(t('Drive list updated', '磁盘列表已刷新'))
-      } catch (e) {
-        fail(e)
-      }
-    },
+    refreshDrives: () => remeasure(true),
     format: (bytes) => size(bytes, settings.unit === 'binary'),
     mask: (s) => (settings.privacy ? masked(s) : s),
     date: (unix) =>

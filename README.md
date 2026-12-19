@@ -1,38 +1,59 @@
-<p align="center"><img alt="" width="58" src="assets/branding/logo.svg"></p>
+<p align="center"><img alt="DiskShelf logo" width="64" src="assets/branding/logo.svg"></p>
 <h1 align="center">DiskShelf</h1>
-<p align="center">Disk Weather, local storage analysis and reversible file management for Windows · v1.0.2</p>
-<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases/download/v1.0.2/DiskShelf-1.0.2-x64-Setup.exe">Download for Windows x64 (Setup.exe)</a></strong> · <a href="https://github.com/shark2385/DiskShelf/releases/tag/v1.0.2">Other downloads and checksums</a></p>
-<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="release-kit/RELEASE_NOTES.md">Release notes</a> · <a href="release-kit/TEST_REPORT.md">Test report</a> · <a href="release-kit/KNOWN_ISSUES.md">Limitations</a></p>
+<p align="center">See what fills your drives, spot changes early, and organize files with a preview before anything moves.</p>
+<p align="center"><strong>Windows x64</strong> · <strong>Local-first</strong> · <strong>MIT licensed</strong></p>
+<p align="center"><strong><a href="https://github.com/shark2385/DiskShelf/releases">Download for Windows</a></strong> · <a href="#quick-start">Quick start</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
-![Disk Weather and live scan results](assets/screenshots/scan-preview.png)
+![DiskShelf home with Disk Weather and the storage treemap](assets/screenshots/scan-preview.png)
 
-Disk Weather shows the selected drive’s space trend alongside live scan results.
+## What you can do
 
-## Read the forecast
-
-DiskShelf prefers C at startup. Switch drives from the header, sidebar or **All drives**. A folder scan keeps the weather of its containing disk. Choose the daily briefing for a short recommendation, open the clock for daily observations, or save a local PNG containing the weather and usage rounded to five percentage points.
-
-| Daily briefing | Private share card |
+| Tool | What it helps you do |
 | --- | --- |
-| ![Briefing](assets/screenshots/weather-brief.png) | ![Share card](assets/screenshots/weather-share.png) |
+| **Disk Analyzer** | Scan a drive or folder, explore its treemap, and narrow results by file type, size, date, name, or path. Compare scans to see what grew. |
+| **Large Files and Duplicates** | Find space-heavy items and review verified duplicate groups before choosing which copy to keep. Large groups are paginated. |
+| **Disk Weather** | See local usage changes, low-space warnings, a daily briefing, and a five-day trend once the app has enough observations. |
+| **File Organizer** | Preview rule-based moves and batch renames. Review destinations before confirming. Name conflicts can be skipped or numbered rather than overwritten. |
+| **Verified Copy** | Copy files to another volume, verify the destination, and keep the source intact. |
+| **Recovery Center** | Review quarantined items and restore eligible files individually or in batches. |
+| **Reports and Scheduled Scans** | Export CSV or JSON reports with redaction on by default and schedule scans while the app is running. |
 
-Each volume has a separate local history. Today's change starts at the first reading of the day. The five-day outlook needs five recent observed dates spanning at least 84 hours. A shrinking or flat usage trend has no projected exhaustion date. Confidence is qualitative. Configure motion, high usage and sudden growth warnings in Settings. [Forecast model and limits](docs/disk-weather.md)
+## Install on Windows
 
-## Inspect and organize
+1. Open [GitHub Releases](https://github.com/shark2385/DiskShelf/releases) and download **Setup.exe** for Windows x64. Choose MSI instead only if you already have Microsoft Edge WebView2 Runtime. Install one format, not both.
+2. Optionally verify the installer against the `SHA256SUMS.txt` file from the same release. In PowerShell, run `Get-FileHash .\DiskShelf-*-x64-Setup.exe -Algorithm SHA256` from your download folder and compare the hash for the exact file.
+3. Run the installer, then open **DiskShelf** from the Start menu. Setup can fetch WebView2 if it is missing. If Windows flags the unsigned installer, keep system protections enabled.
+4. To uninstall, open **Settings → Apps → Installed apps**. Restore anything you need from quarantine beforehand, and keep a separate backup of important files.
 
-1. Press Ctrl+O or scan a drive. Drill into the treemap and filter by file type, size, name, time or path. Pause or cancel without replacing the last complete index. Export CSV or JSON to a new name.
-2. Select files in Explorer or Large files. Review moves, batch renames or an extension rule. Smart organizer groups files by type, extension, size, year or month. Confirm only after inspecting both paths.
-3. Choose a retained copy after duplicate verification. DiskShelf checks size, SHA-256 and contents, then rechecks the retained copy before isolation. Empty folders are rechecked at execution.
-4. Review eligible user Temp and DirectX cache files in Safe cleanup. Use Tasks for interval scans while the app is running. Recovery center checks interrupted changes, restores eligible files, and opens the Windows Recycle Bin for system-managed operations.
+## Quick start
 
-![Review before moving a file](assets/screenshots/operation-review.png)
+- **Explore a folder first.** Press **Ctrl+O** and choose Downloads or another small folder. Use the treemap and **Large Files** to see what consumes the most space. A cancelled refresh keeps the last completed index.
+- **Compare before moving anything.** Review duplicate groups, keep a copy you recognize, and inspect each destination in a batch. If you only want information, scan and export without confirming a file operation.
+- **Watch for changes.** Open **Disk Weather** after the app has gathered readings. The five-day outlook requires at least five observed dates spanning 84 hours. It estimates storage trends, not drive health.
+- **Share carefully.** The weather share card omits drive identifiers. Reports are redacted by default, but can contain paths if redaction is disabled.
 
-Quarantine retains the file on its original volume and does not reclaim its storage. Back up important files separately. The supplied build locks system Temp changes, migration execution, automatic cleanup and permanent deletion pending native Windows validation. Existing destinations are never replaced.
+| Daily briefing | Share card |
+| --- | --- |
+| ![Disk Weather daily briefing](assets/screenshots/weather-brief.png) | ![Disk Weather share card](assets/screenshots/weather-share.png) |
 
-## Installation and compatibility
+## File safety and limits
 
-Check the actual version on [GitHub Releases](https://github.com/shark2385/DiskShelf/releases) or use the supplied archive. Verify the SHA-256 of the installer against the matching manifest. Choose one installer. Setup can download WebView2 when needed. The MSI requires WebView2 beforehand. Open DiskShelf from Start. Uninstall through Windows Settings → Apps. Restore quarantined files first and keep the local recovery data.
+Scanning does not move or delete files. Manual changes require review and confirmation. Same-drive quarantine **does not free disk space**. Cross-volume copy leaves the originals in place. Permanent deletion, automatic file changes, and system-wide temporary-file modifications are not enabled in the public build. Schedules stop after a full exit. See [known limitations](release-kit/KNOWN_ISSUES.md) and the [cleanup allowlist](docs/cleanup-rule.md).
 
-The target is Windows 11 x64, with Windows 10 22H2 x64 compatibility still to be confirmed. These unsigned builds may trigger SmartScreen. No developer tools are required to run an installed copy.
+## Build and contribute
 
-[Development](CONTRIBUTING.md) · [Architecture](ARCHITECTURE.md) · [Privacy](PRIVACY.md) · [Changes](CHANGELOG.md) · [License](LICENSE)
+DiskShelf uses React and TypeScript for the interface, Rust for scanning and file operations, and Tauri for the desktop shell. Use **Node.js 24** and **stable Rust**. Native Windows packaging also requires the MSVC toolchain, Windows SDK, and WebView2.
+
+~~~sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+~~~
+
+See the [CI workflow](.github/workflows/ci.yml) for Rust test commands and the [packaging workflow](.github/workflows/release.yml) for Windows installer builds. Reporting a bug? Include your DiskShelf version, Windows build, and steps to reproduce; remove personal file paths from any logs.
+
+[Report an issue](https://github.com/shark2385/DiskShelf/issues) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Privacy](PRIVACY.md) · [MIT License](LICENSE)

@@ -8,13 +8,13 @@ import {
   Archive,
   Clock3,
   RefreshCw,
-  Trash2,
   FolderOpen,
   X,
 } from 'lucide-react'
 import { api, type UI } from './model'
 import { leaf } from './format'
 import './actions.css'
+import { Recycle } from './Recycle'
 type Request = {
   mode: string
   paths?: string[]
@@ -23,6 +23,8 @@ type Request = {
   group?: string
   keep?: string
   id?: number
+  ids?: number[]
+  keep_both?: boolean
 }
 type Proposal = {
   token: number
@@ -42,9 +44,18 @@ type Change = {
   status: string
   detail: string
   purge: boolean
+  finalize: boolean
   delta: number | null
 }
-type Schedule = { root: string; minutes: number; next: number; cleanup: boolean }
+type Schedule = {
+  id: number
+  pattern: string
+  scope: string
+  root: string
+  minutes: number
+  next: number
+  cleanup: boolean
+}
 const useReview = create<{ req?: Request; revision: number }>(() => ({ revision: 0 }))
 export const review = (req: Request) => useReview.setState({ req })
 function label(ui: UI, key: string) {
@@ -56,11 +67,17 @@ function label(ui: UI, key: string) {
     rename: t('Batch rename', '批量重命名'),
     move: t('Move files', '批量移动'),
     organize: t('Organize', '智能整理'),
+    copy: t('Verified copy', '校验复制'),
+    copied: t('Copy verified · original retained', '副本已核验 · 原件保留'),
     migrate: t('Verified migration', '校验迁移'),
     custom: t('Custom rule', '自定义规则'),
+    rules: t('Organizer rules', '整理规则'),
     empty: t('Isolate empty folders', '隔离空文件夹'),
     restore: t('Restore original', '恢复原位置'),
     purge: t('Permanently delete', '永久删除'),
+    finalize: t('Release source backup', '释放源盘备份'),
+    finalized: t('Backup released · irreversible', '源盘备份已释放 · 不可撤销'),
+    auto_organize: t('Scheduled organization', '定时整理'),
     auto: t('Scheduled cleanup', '定时清理'),
     held: t('Undo available', '可撤销'),
     original: t('Original in place', '原文件在位'),
@@ -96,7 +113,9 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
     group: request.group ?? ui.settings.rule?.ext ?? '',
   })
   const editing = config.mode === 'rename' || config.mode === 'custom'
-  const purge = config.mode === 'purge'
+  const release = config.mode === 'finalize'
+  const purge = config.mode === 'purge' || release
+  const challenge = release ? 'RELEASE' : 'DELETE'
   const close = () => {
     if (running) return
     useReview.setState({ req: undefined })
@@ -114,12 +133,14 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
           )
         : String(e),
     )
-  const prepare = async () => {
+  const prepare = async (both = config.keep_both) => {
     setRunning(true)
     setError('')
     agree(false)
     try {
-      const data = await invoke<Proposal>('prepare_changes', { request: { ...config, root: ui.root } })
+      const data = await invoke<Proposal>('prepare_changes', {
+        request: { ...config, keep_both: both, root: ui.root },
+      })
       show(data)
     } catch (e) {
       failure(e)
@@ -278,10 +299,17 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
                       onChange={(e) => set({ ...config, pattern: e.target.value })}
                     />
                   </label>
+                  <div className="actions">
+                    {['{n}-{name}', '{date}-{name}', '{date}-{n}'].map((pattern) => (
+                      <button className="btn" key={pattern} onClick={() => set({ ...config, pattern })}>
+                        {pattern}
+                      </button>
+                    ))}
+                  </div>
                   <p>
                     {t(
-                      '{n} gives a sequence number and {name} retains the original stem. The extension is preserved.',
-                      '{n} 代表序号，{name} 代表原文件名，扩展名保持不变。',
+                      '{n} is the three-digit sequence, {name} is the original stem and {date} is the UTC modification date. The extension is preserved.',
+                      '{n} 代表三位序号，{name} 代表原文件名，{date} 代表 UTC 修改日期。扩展名保持不变。',
                     )}
                   </p>
                 </>
@@ -289,7 +317,7 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
             </div>
           )}
           <div className="work-buttons">
-            <button className="btn primary" onClick={prepare}>
+            <button className="btn primary" onClick={() => prepare()}>
               {t('Review changes', '预览变更')}
             </button>
           </div>
@@ -314,20 +342,30 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
             </p>
           )}
           <p className={purge ? 'danger' : ''}>
-            {purge
+            {release
               ? t(
-                  'Irreversible. Only the isolated file will be deleted. Type DELETE to continue.',
-                  '不可撤销。仅永久删除已隔离的文件，输入 DELETE 继续。',
+                  'Irreversible. Verify the destination again and permanently delete only the source backup. Type RELEASE.',
+                  '不可撤销。复验目标副本后永久删除源盘备份。输入 RELEASE 继续。',
                 )
-              : config.mode === 'migrate'
+              : purge
                 ? t(
-                    'Review · Copy, verify SHA-256, then isolate the original. Undo keeps the destination copy.',
-                    '需确认 · 复制并校验 SHA-256 后隔离源文件，撤销时保留目标副本。',
+                    'Irreversible. Only the isolated file will be deleted. Type DELETE to continue.',
+                    '不可撤销。仅永久删除已隔离的文件，输入 DELETE 继续。',
                   )
-                : t(
-                    'Review · No overwrites. Recovery requires unchanged files and a free original path.',
-                    '需确认 · 不覆盖同名文件。撤销要求文件未变、原路径可用。',
-                  )}
+                : config.mode === 'copy'
+                  ? t(
+                      'A new copy will be verified using SHA-256. The source stays intact. This does not free space or provide automatic undo.',
+                      '新副本将通过 SHA-256 核验。保留原文件，不释放源盘空间，不自动撤销。',
+                    )
+                  : config.mode === 'migrate'
+                    ? t(
+                        'Review · Copy, verify SHA-256, then isolate the original. Undo keeps the destination copy.',
+                        '需确认 · 复制并校验 SHA-256 后隔离源文件，撤销时保留目标副本。',
+                      )
+                    : t(
+                        'Review · No overwrites. Recovery requires unchanged files and a free original path.',
+                        '需确认 · 不覆盖同名文件。撤销要求文件未变、原路径可用。',
+                      )}
           </p>
           <div className="work-list">
             {plan.items.map((x) => (
@@ -337,7 +375,7 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
                   {format(x.bytes)} ·{' '}
                   {x.digest ? 'SHA-256 ' + x.digest.slice(0, 12) : t('Empty folder', '空目录')}
                 </small>
-                {!purge && (
+                {(!purge || release) && (
                   <em>
                     <ArrowRight size={13} /> {mask(x.target)}
                   </em>
@@ -352,8 +390,8 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
           </div>
           {purge && (
             <input
-              aria-label="DELETE"
-              placeholder="DELETE"
+              aria-label={challenge}
+              placeholder={challenge}
               value={phrase}
               onChange={(e) => write(e.target.value)}
             />
@@ -368,6 +406,22 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
             <button className="btn" onClick={close}>
               {t('Cancel', '取消')}
             </button>
+            {['rename', 'move', 'organize', 'copy', 'migrate', 'rules', 'custom'].includes(
+              config.mode,
+            ) && (
+              <button
+                className="btn"
+                onClick={() => {
+                  const both = !config.keep_both
+                  set({ ...config, keep_both: both })
+                  void prepare(both)
+                }}
+              >
+                {config.keep_both
+                  ? t('Skip name conflicts', '同名跳过')
+                  : t('Keep both · preview numbered names', '保留两份 · 预览编号名称')}
+              </button>
+            )}
             {editing && (
               <button className="btn" onClick={() => show(undefined)}>
                 {t('Edit', '编辑')}
@@ -376,11 +430,11 @@ function Dialog({ ui, request }: { ui: UI; request: Request }) {
             <button
               className={'btn ' + (purge ? 'danger' : 'primary')}
               disabled={
-                ui.settings.privacy || !agreed || !plan.items.length || (purge && phrase !== 'DELETE')
+                ui.settings.privacy || !agreed || !plan.items.length || (purge && phrase !== challenge)
               }
               onClick={commit}
             >
-              {purge ? label(ui, 'purge') : t('Confirm changes', '确认执行')}
+              {purge ? label(ui, config.mode) : t('Confirm changes', '确认执行')}
             </button>
           </div>
         </>
@@ -439,11 +493,17 @@ export function CleanupTargets({ ui }: { ui: UI }) {
           }}
         >
           <FolderOpen />
-          {leaf(d) === 'D3DSCache'
-            ? ui.t('DirectX cache', 'DirectX 缓存')
-            : d.toLowerCase().includes('windows')
-              ? ui.t('System Temp', '系统临时文件')
-              : ui.t('User Temp', '用户临时文件')}
+          {/chrome/i.test(d)
+            ? ui.t('Chrome cache', 'Chrome 缓存')
+            : /edge/i.test(d)
+              ? ui.t('Edge cache', 'Edge 缓存')
+              : /nvidia|amd/i.test(d)
+                ? (/nvidia/i.test(d) ? 'NVIDIA ' : 'AMD ') + leaf(d)
+                : leaf(d) === 'D3DSCache'
+                  ? ui.t('DirectX cache', 'DirectX 缓存')
+                  : d.toLowerCase().includes('windows')
+                    ? ui.t('System Temp', '系统临时文件')
+                    : ui.t('User Temp', '用户临时文件')}
         </button>
       ))}
     </div>
@@ -454,7 +514,7 @@ export function RecoveryList({ ui }: { ui: UI }) {
   const revision = useReview((s) => s.revision)
   const [rows, list] = useState<Change[]>([])
   const [offset, page] = useState(0)
-  const [bin, stats] = useState<number[]>()
+  const [selected, mark] = useState<number[]>([])
   const [problem, issue] = useState('')
   const reload = () =>
     invoke<Change[]>('changes', { offset })
@@ -462,9 +522,7 @@ export function RecoveryList({ ui }: { ui: UI }) {
       .catch(() => issue(t('History unavailable', '无法读取操作记录')))
   useEffect(() => {
     void reload()
-    invoke<number[]>('recycle_info')
-      .then(stats)
-      .catch(() => stats(undefined))
+    mark([])
   }, [offset, revision])
   const check = async () => {
     try {
@@ -478,36 +536,24 @@ export function RecoveryList({ ui }: { ui: UI }) {
   }
   return (
     <>
-      <div className="panel work-bin">
-        <Trash2 size={22} />
-        <div>
-          <h2>{t('Windows Recycle Bin', 'Windows 回收站')}</h2>
-          <span>
-            {bin
-              ? bin[0] + t(' items · ', ' 项 · ') + format(bin[1])
-              : t('Use Windows to review or restore items', '通过 Windows 检查或还原项目')}
-          </span>
-        </div>
-        <div className="spacer" />
-        <button
-          className="btn"
-          onClick={() =>
-            invoke('open_recycle').catch(() =>
-              ui.notify(t('Windows Shell unavailable', 'Windows 资源管理器不可用')),
-            )
-          }
-        >
-          {t('Manage in Windows', '在 Windows 中管理')}
-        </button>
-      </div>
+      <Recycle ui={ui} />
       <div className="dp-section-head">
         <h2>{t('Operation history', '操作记录')}</h2>
+        {selected.length > 0 && (
+          <button
+            className="btn primary"
+            disabled={ui.busy}
+            onClick={() => review({ mode: 'restore', ids: selected })}
+          >
+            {t('Restore selected', '恢复所选')} · {selected.length}
+          </button>
+        )}
         <button className="btn" disabled={ui.busy} onClick={check}>
           <RefreshCw />
           {t('Check interruptions', '检查中断记录')}
         </button>
       </div>
-      {!ui.settings._reviewed && (
+      {!ui.settings._caps?.purge && (
         <p className="muted">
           {t(
             'Permanent deletion is locked until Windows safety checks are complete. Quarantine keeps the file on disk.',
@@ -531,7 +577,18 @@ export function RecoveryList({ ui }: { ui: UI }) {
         )}
         {rows.map((r) => (
           <div className="work-change" key={r.id}>
-            <Archive size={17} />
+            {r.status === 'held' ? (
+              <input
+                type="checkbox"
+                aria-label={t('Select for recovery', '选择恢复') + ' ' + mask(r.source)}
+                checked={selected.includes(r.id)}
+                onChange={(e) =>
+                  mark(e.target.checked ? [...selected, r.id] : selected.filter((id) => id !== r.id))
+                }
+              />
+            ) : (
+              <Archive size={17} />
+            )}
             <div>
               <strong>
                 {label(ui, r.mode)} · {mask(leaf(r.source))}
@@ -556,7 +613,16 @@ export function RecoveryList({ ui }: { ui: UI }) {
                     <ArchiveRestore />
                     {t('Undo', '撤销')}
                   </button>
-                  {r.purge && ui.settings._reviewed && (
+                  {r.finalize && ui.settings._caps?.migration && ui.settings._caps?.finalize && (
+                    <button
+                      disabled={ui.busy}
+                      className="btn danger"
+                      onClick={() => review({ mode: 'finalize', id: r.id })}
+                    >
+                      {label(ui, 'finalize')}
+                    </button>
+                  )}
+                  {r.purge && ui.settings._caps?.purge && (
                     <button
                       disabled={ui.busy}
                       className="btn danger"
@@ -583,55 +649,85 @@ export function RecoveryList({ ui }: { ui: UI }) {
   )
 }
 export function Timer({ ui }: { ui: UI }) {
-  const { t } = ui
-  const [schedule, update] = useState<Schedule>()
+  const { t, settings } = ui
+  const [tasks, list] = useState<Schedule[]>([])
   const [minutes, set] = useState(1440)
-  const [cleanup, enable] = useState(false)
-  const fetchTask = () =>
-    invoke<Schedule>('schedule')
-      .then((s) => {
-        update(s)
-        set(s.minutes || 1440)
-        enable(s.cleanup && !!ui.settings._reviewed)
-      })
+  const [mode, choose] = useState('scan')
+  const [saving, busy] = useState(false)
+  const cleanup = mode === 'cleanup',
+    organize = mode === 'rules'
+  const refresh = () =>
+    invoke<Schedule[]>('schedules')
+      .then(list)
       .catch(() => ui.notify(t('Schedule unavailable', '无法读取计划')))
   useEffect(() => {
-    void fetchTask()
-  }, [ui.status.state, ui.settings._reviewed])
-  const save = async (stop: boolean) => {
+    void refresh()
+  }, [ui.status.state])
+  const save = async (remove?: Schedule) => {
+    busy(true)
     try {
-      const root = stop ? '' : cleanup ? await api.temp_folder() : ui.root
-      await invoke('set_schedule', {
-        schedule: { root, minutes: stop ? 0 : minutes, cleanup: !stop && cleanup },
-      })
-      await fetchTask()
-      ui.notify(t('Schedule saved', '已保存计划'))
-    } catch {
-      ui.notify(t('Schedule not saved', '未保存计划'))
+      const schedule = remove
+        ? { ...remove, minutes: 0 }
+        : {
+            root: cleanup ? await api.temp_folder() : ui.root,
+            minutes,
+            cleanup,
+            pattern: organize ? JSON.stringify(settings.rules || []) : '',
+          }
+      await invoke('set_schedule', { schedule })
+      await refresh()
+      ui.notify(t('Schedule saved', '计划已更新'))
+    } catch (e) {
+      ui.notify(settings.privacy ? t('Schedule not saved', '计划未保存') : String(e))
+    } finally {
+      busy(false)
     }
   }
   return (
     <div className="panel work-timer">
       <h2>
         <Clock3 size={17} />
-        {t('Scheduled scans', '定时扫描')}
+        {t('Scheduled tasks', '定时任务')} · {tasks.length}
       </h2>
       <p>
-        {schedule?.minutes
-          ? ui.mask(schedule.root) +
-            ' · ' +
-            (schedule.cleanup && ui.settings._reviewed
-              ? t('Auto quarantine', '自动隔离')
-              : t('Scan', '扫描')) +
-            ' · ' +
-            t('Next ', '下次 ') +
-            ui.date(schedule.next)
-          : t(
-              'While DiskShelf is open, scan the selected location at a fixed interval.',
-              '仅在 DiskShelf 运行期间，按固定间隔扫描所选位置。',
-            )}
+        {t(
+          'Tasks run while DiskShelf is open. Send it to the tray to keep running. Click the tray icon to return.',
+          '应用运行时按计划执行。可收至系统托盘继续运行，单击托盘图标返回。',
+        )}
       </p>
+      {tasks.map((s) => (
+        <div className="work-buttons schedule-line" key={s.id}>
+          <span>
+            {s.cleanup
+              ? t('Quarantine', '自动隔离')
+              : s.pattern
+                ? t('Organize', '自动整理')
+                : t('Scan', '扫描')}{' '}
+            · {s.minutes / 60} h
+          </span>
+          <span className="schedule-name" title={ui.mask(s.root)}>
+            {ui.mask(s.root)}
+          </span>
+          <span>
+            {!s.scope ? t('Reauthorize', '请重新授权') : t('Next ', '下次 ') + ui.date(s.next)}
+          </span>
+          <button className="btn" disabled={saving} onClick={() => save(s)}>
+            {t('Disable', '停用')}
+          </button>
+        </div>
+      ))}
       <div className="work-buttons">
+        <select aria-label={t('Action', '操作')} value={mode} onChange={(e) => choose(e.target.value)}>
+          <option value="scan">{t('Scan', '扫描')}</option>
+          <option value="cleanup" disabled={!settings._caps?.auto}>
+            {t('Auto quarantine', '自动隔离')}
+            {!settings._caps?.auto ? t(' · locked', ' · 已锁定') : ''}
+          </option>
+          <option value="rules" disabled={!settings._caps?.organize || !settings.rules?.length}>
+            {t('Saved rules', '按保存规则整理')}
+            {!settings._caps?.organize ? t(' · locked', ' · 已锁定') : ''}
+          </option>
+        </select>
         <select
           aria-label={t('Frequency', '频率')}
           value={minutes}
@@ -643,39 +739,37 @@ export function Timer({ ui }: { ui: UI }) {
             [1440, t('Daily', '每天')],
             [10080, t('Weekly', '每周')],
           ].map(([n, v]) => (
-            <option key={n} value={n}>
+            <option value={n} key={n}>
               {v}
             </option>
           ))}
         </select>
-        <label>
-          <input
-            type="checkbox"
-            disabled={!ui.settings._reviewed}
-            checked={cleanup}
-            onChange={(e) => enable(e.target.checked)}
-          />
-          {ui.settings._reviewed
-            ? t('Auto quarantine old user Temp files', '自动隔离用户临时文件')
-            : t('Auto cleanup locked pending Windows checks', '自动清理等待 Windows 验证，已锁定')}
-        </label>
+        <button
+          className="btn primary"
+          disabled={saving || (!cleanup && !ui.root) || !!settings.privacy}
+          onClick={() => save()}
+        >
+          {t('Add schedule', '新增计划')}
+        </button>
         <div className="spacer" />
-        {!!schedule?.minutes && (
-          <button className="btn" onClick={() => save(true)}>
-            {t('Disable', '停用')}
-          </button>
-        )}
-        <button className="btn primary" disabled={!cleanup && !ui.root} onClick={() => save(false)}>
-          {t('Save schedule', '保存计划')}
+        <button
+          className="btn"
+          onClick={() =>
+            invoke('run_in_tray').catch(() => ui.notify(t('System tray unavailable', '系统托盘不可用')))
+          }
+        >
+          {t('Run in tray', '收至托盘')}
         </button>
       </div>
       <p>
         {cleanup
           ? t(
-              'Only eligible .tmp files aged 30+ days directly in User Temp. Up to 50 files and 256 MiB per run. No permanent deletion.',
-              '仅隔离用户 Temp 第一层至少 30 天的合规 .tmp 文件。每次最多 50 个、256 MiB，不永久删除。',
+              'User Temp only · .tmp aged 30 days or more · never delete permanently',
+              '仅隔离用户临时目录中已满 30 天的 .tmp 文件，不永久删除',
             )
           : ui.mask(ui.root)}
+        {mode !== 'scan' && t(' · 50 files, 256 MiB per run', ' · 每次最多 50 项、256 MiB')}
+        {organize && t(' · Rule changes require new authorization.', ' · 修改规则后须重新授权。')}
       </p>
     </div>
   )

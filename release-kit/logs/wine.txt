@@ -1,0 +1,271 @@
+   Compiling generic-array v0.14.7
+   Compiling libsqlite3-sys v0.39.1
+   Compiling serde_core v1.0.230
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling crossbeam-utils v0.8.23
+   Compiling rusqlite v0.41.1
+   Compiling serde v1.0.230
+   Compiling sha2 v0.10.9
+   Compiling crossbeam-channel v0.5.17
+   Compiling anyhow v1.0.105
+   Compiling getrandom v0.4.4
+   Compiling tempfile v3.27.0
+   Compiling ds_engine v1.0.3 (./engine)
+    Finished `release` profile [optimized] target(s) in 9.64s
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/51a8f1746ca3da53/out/ds_engine-51a8f1746ca3da53.exe)
+  Executable tests/index.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/6f8dfec34b06413b/out/index-6f8dfec34b06413b.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/51a8f1746ca3da53/out/ds_engine-51a8f1746ca3da53.exe
+
+running 1 test
+test platform::tests::reads_plain_file_by_its_verified_handle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_engine/6f8dfec34b06413b/out/index-6f8dfec34b06413b.exe
+
+running 17 tests
+test bounded_directory_queue_has_no_starvation ... ok
+test cached_hierarchy_exact_lookup_and_history ... ok
+test control_cancellation_never_publishes_a_partial_snapshot ... ok
+test enumerates_available_capacity ... ok
+test excludes_private_files_does_not_confuse_skipped_with_empty ... ok
+test extension_filter_is_exact_and_case_insensitive ... ok
+test hard_links_are_one_object_and_not_reclaimable ... ok
+test hidden_file_is_indexed_and_exclusive_file_is_skipped ... ok
+test large_duplicate_group_crosses_the_old_limit ... ignored, 20,002 real files; run explicitly for release stress tests
+test literal_search_pagination_and_export_visitor ... ok
+test map_total_is_independent_of_pagination_and_nesting ... ok
+test paginated_comparisons_pin_a_reference_and_expire_on_rescan ... ok
+test rejects_sample_collisions_and_replaced_paths ... ok
+test roots_are_isolated_and_scanner_skips_its_database ... ok
+test snapshots_save_exact_top_directory_sizes_and_filter_empty_rows_once ... ok
+test unicode_long_paths_large_files_and_read_only_integrity ... ok
+test windows_junction_cannot_escape_or_loop ... Failed to open 'link'
+FAILED
+
+failures:
+
+---- windows_junction_cannot_escape_or_loop stdout ----
+
+thread 'windows_junction_cannot_escape_or_loop' (600) panicked at tests/index.rs:339:5:
+assertion failed: status.success()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    windows_junction_cannot_escape_or_loop
+
+test result: FAILED. 15 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.10s
+
+Suite exited 101
+   Compiling windows-core v0.62.2
+   Compiling zmij v1.0.23
+   Compiling tempfile v3.27.0
+   Compiling windows-future v0.3.2
+   Compiling windows-collections v0.3.2
+   Compiling windows-numerics v0.3.1
+   Compiling windows v0.62.2
+   Compiling serde_json v1.0.157
+   Compiling ds_safety v1.0.3 (./safety)
+    Finished `release` profile [optimized] target(s) in 14.94s
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/513f12a38234ab73/out/ds_safety-513f12a38234ab73.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/ds_safety/513f12a38234ab73/out/ds_safety-513f12a38234ab73.exe
+
+running 28 tests
+test operations::maintenance::tests::cache_rules_check_signatures_vendor_names_age_and_parent ... FAILED
+test operations::managed::tests::cleanup_rules_filter_extensions_ages_protection_and_links ... FAILED
+test operations::tests::cancellation_between_blocks_does_not_publish_partial_data ... ok
+test operations::tests::changed_identity_or_same_length_edit_aborts ... ok
+test operations::tests::changed_recovery_object_is_never_restored ... FAILED
+test operations::tests::cleanup_cannot_process_personal_documents ... ok
+test operations::tests::copy_rechecks_sha_before_publish_and_preserves_source_on_failure ... ok
+test operations::tests::destination_link_substituted_after_approval_is_rejected ... FAILED
+test operations::tests::failed_journal_or_capacity_check_stops_changes ... ok
+test operations::tests::hard_links_and_busy_targets_fail_without_affecting_backup ... FAILED
+test operations::tests::migration_binds_destination_before_removing_source_and_recovers_after_restart ... FAILED
+test operations::tests::new_target_and_new_hard_link_never_overwritten ... ok
+test operations::tests::no_approval_cancel_or_new_protection_preserves_source ... ok
+test operations::tests::recycle_pin_rejects_existing_protected_and_reserved_destinations ... ok
+test operations::tests::replacement_even_identical_never_authorizes_disposal_and_restore_keeps_both ... FAILED
+test operations::tests::reversible_move_skips_restore_conflict_and_can_retry ... ok
+test operations::tests::unexpected_partial_is_never_overwritten_or_disposed ... ok
+test operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact ... FAILED
+test tests::all_buckets_and_unknown_group ... ok
+test tests::destination_and_internal_case_collisions_block_both ... ok
+test tests::directory_link_in_source_or_destination_is_rejected ... FAILED
+test tests::hard_links_are_excluded ... ok
+test tests::only_old_tmp_directly_under_known_temp_is_low_risk ... ok
+test tests::path_traversal_reserved_names_and_non_files ... ok
+test tests::preview_uses_signature_and_never_creates_directories ... ok
+test tests::protects_system_app_and_user_paths_in_both_directions ... ok
+test tests::rejects_read_only_without_attempting_to_change_it ... ok
+test tests::stale_tmp_with_personal_media_signature_is_excluded ... ok
+
+failures:
+
+---- operations::maintenance::tests::cache_rules_check_signatures_vendor_names_age_and_parent stdout ----
+
+thread 'operations::maintenance::tests::cache_rules_check_signatures_vendor_names_age_and_parent' (224) panicked at src/operations/maintenance.rs:179:13:
+assertion `left == right` failed: 012345abcdefabcd_0
+  left: false
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- operations::managed::tests::cleanup_rules_filter_extensions_ages_protection_and_links stdout ----
+
+thread 'operations::managed::tests::cleanup_rules_filter_extensions_ages_protection_and_links' (228) panicked at src/operations/managed.rs:622:13:
+assertion `left == right` failed: old.TMP
+  left: false
+ right: true
+
+---- operations::tests::changed_recovery_object_is_never_restored stdout ----
+
+thread 'operations::tests::changed_recovery_object_is_never_restored' (240) panicked at src/operations/tests.rs:283:46:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
+
+---- operations::tests::destination_link_substituted_after_approval_is_rejected stdout ----
+
+thread 'operations::tests::destination_link_substituted_after_approval_is_rejected' (252) panicked at src/operations/tests.rs:272:41:
+called `Result::unwrap()` on an `Err` value: Os { code: 50, kind: Uncategorized, message: "Request not supported." }
+
+---- operations::tests::hard_links_and_busy_targets_fail_without_affecting_backup stdout ----
+
+thread 'operations::tests::hard_links_and_busy_targets_fail_without_affecting_backup' (260) panicked at src/operations/tests.rs:304:60:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
+
+---- operations::tests::migration_binds_destination_before_removing_source_and_recovers_after_restart stdout ----
+
+thread 'operations::tests::migration_binds_destination_before_removing_source_and_recovers_after_restart' (264) panicked at src/operations/tests.rs:304:60:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
+
+---- operations::tests::replacement_even_identical_never_authorizes_disposal_and_restore_keeps_both stdout ----
+
+thread 'operations::tests::replacement_even_identical_never_authorizes_disposal_and_restore_keeps_both' (280) panicked at src/operations/tests.rs:304:60:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
+
+---- operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact stdout ----
+
+thread 'operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact' (292) panicked at src/operations/tests.rs:202:46:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: Uncategorized, message: "Invalid function." }
+
+---- tests::directory_link_in_source_or_destination_is_rejected stdout ----
+
+thread 'tests::directory_link_in_source_or_destination_is_rejected' (304) panicked at src/tests.rs:204:36:
+called `Result::unwrap()` on an `Err` value: Os { code: 50, kind: Uncategorized, message: "Request not supported." }
+
+
+failures:
+    operations::maintenance::tests::cache_rules_check_signatures_vendor_names_age_and_parent
+    operations::managed::tests::cleanup_rules_filter_extensions_ages_protection_and_links
+    operations::tests::changed_recovery_object_is_never_restored
+    operations::tests::destination_link_substituted_after_approval_is_rejected
+    operations::tests::hard_links_and_busy_targets_fail_without_affecting_backup
+    operations::tests::migration_binds_destination_before_removing_source_and_recovers_after_restart
+    operations::tests::replacement_even_identical_never_authorizes_disposal_and_restore_keeps_both
+    operations::tests::verified_copy_quarantine_and_restore_leave_destination_intact
+    tests::directory_link_in_source_or_destination_is_rejected
+
+test result: FAILED. 19 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+Suite exited 101
+   Compiling tauri v2.13.1
+   Compiling diskshelf v1.0.3 (./src-tauri)
+    Finished `release` profile [optimized] target(s) in 51.89s
+  Executable unittests src/lib.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/3c157b2db95a81ba/out/diskshelf-3c157b2db95a81ba.exe)
+  Executable unittests src/main.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/67020be8a256bed8/out/DiskShelf-67020be8a256bed8.exe)
+  Executable tests/service.rs (src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/0a815256519037e5/out/service-0a815256519037e5.exe)
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/3c157b2db95a81ba/out/diskshelf-3c157b2db95a81ba.exe
+
+running 16 tests
+test actions::tests::journal_lock_excludes_other_handles_and_keeps_writes_append_only ... ok
+test embedded_scan_uses_an_isolated_folder ... ok
+test report::tests::all_report_categories_are_allow_listed ... ok
+test report::tests::private_reports_stream_scan_history_duplicates_and_weather ... ok
+test report::tests::spreadsheet_formulas_and_quotes_are_escaped ... ok
+test rules::tests::date_and_number_substitution_preserve_extension ... ok
+test rules::tests::ordered_rules_filter_and_avoid_reprocessing ... ok
+test rules::tests::unsafe_or_ambiguous_targets_rejected ... ok
+test weather::tests::depletion_warning_is_separate_from_usage_and_growth_warnings ... ok
+test weather::tests::eligibility_follows_active_segment_and_span_not_history_length ... ok
+test weather::tests::five_observed_days_only_and_no_drive_letter_leakage ... ok
+test weather::tests::intraday_drop_triggers_and_recovery_clears_alert ... ok
+test weather::tests::moving_a_volume_to_a_new_letter_keeps_its_readings ... ok
+test weather::tests::one_off_recovery_or_download_changes_level_not_daily_rate ... ok
+test weather::tests::simultaneous_ambiguous_volume_ids_only_receive_live_capacity ... ok
+test weather::tests::thresholds_and_non_depleting_storage ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/67020be8a256bed8/out/DiskShelf-67020be8a256bed8.exe
+
+running 1 test
+test desktop::recycle::tests::refuses_ambiguous_recycle_names_without_touching_the_shell ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+wine64 src-tauri/target/x86_64-pc-windows-gnu/release/build/diskshelf/0a815256519037e5/out/service-0a815256519037e5.exe
+
+running 17 tests
+test cancelled_batch_and_invalid_template_never_modify_files ... ok
+test duplicates_recheck_retained_copy_and_empty_directory ... ok
+test empty_folder_filter_checks_protection_and_current_contents ... ok
+test explicit_moves_reject_protected_paths_links_and_changed_files ... ok
+test explicit_preview_does_not_trust_webview_paths_or_unregistered_targets ... ok
+test migration_finalization_requires_separate_grant_and_valid_target ... FAILED
+test migration_verifies_bytes_and_undo_keeps_copy ... FAILED
+test non_overwriting_names_batch_restore_and_partial_conflict ... ok
+test pause_cancel_preserves_last_committed_snapshot ... ok
+test quarantine_restore_restart_conflict_and_explicit_purge ... FAILED
+test rename_rules_batch_conflicts_and_protection ... ok
+test reports_do_not_overwrite_or_leave_partial_files ... ok
+test scheduler_is_persistent_and_rejects_unsafe_auto_roots ... ok
+test schedules_freeze_rule_consent_and_can_be_disabled_independently ... ok
+test settings_data_is_local_persistent_and_cannot_authorize_roots ... ok
+test task_history_scan_exclusions_rechecks_and_duplicate_invalidation ... ok
+test verified_copy_never_moves_original_or_replaces_an_existing_file ... FAILED
+
+failures:
+
+---- migration_finalization_requires_separate_grant_and_valid_target stdout ----
+
+thread 'migration_finalization_requires_separate_grant_and_valid_target' (536) panicked at tests/service.rs:612:5:
+assertion `left == right` failed
+  left: 0
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- migration_verifies_bytes_and_undo_keeps_copy stdout ----
+
+thread 'migration_verifies_bytes_and_undo_keeps_copy' (560) panicked at tests/service.rs:448:5:
+assertion `left == right` failed: ["C:\\suite103\\.tmpCnFRMC\\sample\\source.txt · Invalid function. (os error 1)"]
+  left: 0
+ right: 1
+
+---- quarantine_restore_restart_conflict_and_explicit_purge stdout ----
+
+thread 'quarantine_restore_restart_conflict_and_explicit_purge' (636) panicked at tests/service.rs:342:5:
+assertion `left == right` failed: ["C:\\suite103\\.tmp3VJzL1\\sample\\原稿.txt · Invalid function. (os error 1)"]
+  left: 0
+ right: 1
+
+---- verified_copy_never_moves_original_or_replaces_an_existing_file stdout ----
+
+thread 'verified_copy_never_moves_original_or_replaces_an_existing_file' (872) panicked at tests/service.rs:723:5:
+assertion `left == right` failed: ["C:\\suite103\\.tmpJf4f4T\\sample\\sample.txt · Invalid function. (os error 1)"]
+  left: 0
+ right: 1
+
+
+failures:
+    migration_finalization_requires_separate_grant_and_valid_target
+    migration_verifies_bytes_and_undo_keeps_copy
+    quarantine_restore_restart_conflict_and_explicit_purge
+    verified_copy_never_moves_original_or_replaces_an_existing_file
+
+test result: FAILED. 13 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+Suite exited 101
+X connection to :76 broken (explicit kill or server shutdown).
+X connection to :76 broken (explicit kill or server shutdown).
